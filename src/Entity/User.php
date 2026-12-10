@@ -49,6 +49,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[Group(["group1"])]
     private ?string $typeUser = null;
 
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    #[Group(["group1"])]
+    private ?\DateTimeImmutable $consentementAt = null;
+
     #[ORM\OneToOne(inversedBy: 'user', cascade: ['persist', 'remove'])]
     #[ORM\JoinColumn(nullable: true)]
     private ?Personne $personne = null;
@@ -147,6 +151,18 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setTypeUser(string $typeUser): static
     {
         $this->typeUser = $typeUser;
+
+        return $this;
+    }
+
+    public function getConsentementAt(): ?\DateTimeImmutable
+    {
+        return $this->consentementAt;
+    }
+
+    public function setConsentementAt(?\DateTimeImmutable $consentementAt): static
+    {
+        $this->consentementAt = $consentementAt;
 
         return $this;
     }

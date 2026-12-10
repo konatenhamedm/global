@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Nouvelle demande de devis {{ demande.numero }}</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5; max-width: 680px; margin: 0 auto; padding: 20px;">
+    <h2 style="color: #111827; border-bottom: 2px solid #f59e0b; padding-bottom: 8px;">
+        Nouvelle demande de devis — {{ demande.numero }}
+    </h2>
+
+    <h3>Coordonnées du demandeur</h3>
+    <ul>
+        <li><strong>Nom complet :</strong> {{ demande.prenom }} {{ demande.nom }}</li>
+        {% if demande.entreprise %}
+            <li><strong>Entreprise :</strong> {{ demande.entreprise }}</li>
+        {% endif %}
+        <li><strong>E-mail :</strong> <a href="mailto:{{ demande.email }}">{{ demande.email }}</a></li>
+        <li><strong>Téléphone / WhatsApp :</strong> {{ demande.telephone }}</li>
+        <li><strong>Source :</strong> {{ demande.source }}</li>
+    </ul>
+
+    <h3>Période souhaitée</h3>
+    <ul>
+        <li><strong>Date de début souhaitée :</strong> {{ demande.dateDebutSouhaitee ? demande.dateDebutSouhaitee|date('d/m/Y') : 'À définir' }}</li>
+        <li><strong>Durée :</strong> {{ demande.dureeLibelle ?: (demande.dureeMois ? demande.dureeMois ~ ' mois' : 'À définir ensemble') }}</li>
+    </ul>
+
+    <h3>Panneaux sélectionnés ({{ panneaux|length }})</h3>
+    {% if panneaux is empty %}
+        <p><em>Aucun panneau spécifique sélectionné (demande générale).</em></p>
+    {% else %}
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 16px;">
+            <thead>
+                <tr style="background-color: #f3f4f6; text-align: left;">
+                    <th style="padding: 8px; border: 1px solid #e5e7eb;">Code</th>
+                    <th style="padding: 8px; border: 1px solid #e5e7eb;">Ville / Commune</th>
+                    <th style="padding: 8px; border: 1px solid #e5e7eb;">Format</th>
+                    <th style="padding: 8px; border: 1px solid #e5e7eb;">Faces</th>
+                    <th style="padding: 8px; border: 1px solid #e5e7eb;">Tarif mensuel</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in panneaux %}
+                    <tr>
+                        <td style="padding: 8px; border: 1px solid #e5e7eb;"><strong>{{ item.code }}</strong></td>
+                        <td style="padding: 8px; border: 1px solid #e5e7eb;">{{ item.ville }}</td>
+                        <td style="padding: 8px; border: 1px solid #e5e7eb;">{{ item.format }}</td>
+                        <td style="padding: 8px; border: 1px solid #e5e7eb;">{{ item.faces }}</td>
+                        <td style="padding: 8px; border: 1px solid #e5e7eb;">{{ item.tarif }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+
+    {% if demande.message %}
+        <h3>Message</h3>
+        <p style="background: #f9fafb; padding: 12px; border-left: 3px solid #f59e0b; white-space: pre-line;">{{ demande.message }}</p>
+    {% endif %}
+
+    <p style="margin-top: 24px;">
+        <a href="{{ backofficeUrl }}" style="background-color: #111827; color: #ffffff; padding: 10px 16px; text-decoration: none; border-radius: 4px;">
+            Ouvrir dans le back-office
+        </a>
+    </p>
+</body>
+</html>

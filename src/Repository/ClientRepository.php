@@ -32,6 +32,22 @@ class ClientRepository extends ServiceEntityRepository
             $this->getEntityManager()->flush();
         }
     }
+
+    public function findOneByEmailInsensitive(string $email): ?Client
+    {
+        $normalized = mb_strtolower(trim($email));
+        if ($normalized === '') {
+            return null;
+        }
+
+        return $this->createQueryBuilder('c')
+            ->andWhere('LOWER(c.email) = :email')
+            ->setParameter('email', $normalized)
+            ->orderBy('c.id', 'ASC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
+    }
     //    /**
     //     * @return Client[] Returns an array of Client objects
     //     */

@@ -22,6 +22,7 @@ use App\Repository\SuperficieRepository;
 use App\Repository\TailleRepository;
 use App\Repository\TypeRepository;
 use App\Repository\UserRepository;
+use App\Repository\ZoneRepository;
 use App\Service\Utils;
 use DateTime;
 use Doctrine\DBAL\Types\TypeRegistry;
@@ -37,10 +38,18 @@ use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 #[Route('/api/panneau')]
 class ApiPanneauController extends ApiInterface
 {
+    #[Route('', methods: ['GET'])]
     #[Route('/', methods: ['GET'])]
     #[OA\Get(
         summary: "Lister tous les panneaux",
-        description: "Retourne la liste complète de tous les panneaux publicitaires enregistrés dans le système."
+        description: "Retourne la liste complète des panneaux publicitaires enregistrés dans le système (endpoint public)."
+    )]
+    #[OA\Parameter(
+        name: 'actif',
+        in: 'query',
+        required: false,
+        description: "Filtre optionnel : 1/true (actifs uniquement) ou 0/false (inactifs uniquement).",
+        schema: new OA\Schema(type: 'string', enum: ['1', '0', 'true', 'false'])
     )]
     #[OA\Response(
         response: 200,
@@ -55,9 +64,20 @@ class ApiPanneauController extends ApiInterface
                     items: new OA\Items(
                         properties: [
                             new OA\Property(property: "id", type: "integer", example: 1),
-                            new OA\Property(property: "code", type: "string", example: "PAN-001"),
+                            new OA\Property(property: "code", type: "string", example: "IVC A 003"),
+                            new OA\Property(property: "slug", type: "string", example: "ivc-a-003"),
                             new OA\Property(property: "gpsLat", type: "string", example: "5.3600"),
                             new OA\Property(property: "gpsLong", type: "string", example: "-4.0083"),
+                            new OA\Property(property: "gpsConfirme", type: "boolean", example: true),
+                            new OA\Property(property: "commune", type: "string", nullable: true, example: "Plateau"),
+                            new OA\Property(property: "gamme", type: "string", nullable: true, example: "SuperSign"),
+                            new OA\Property(property: "trafic", type: "integer", nullable: true, example: 85000),
+                            new OA\Property(property: "disponible", type: "boolean", example: true),
+                            new OA\Property(property: "vedette", type: "boolean", example: false),
+                            new OA\Property(property: "actif", type: "boolean", example: true),
+                            new OA\Property(property: "tarifMensuel", type: "number", nullable: true, example: 1960000),
+                            new OA\Property(property: "surface", type: "number", nullable: true, example: 60),
+                            new OA\Property(property: "vignette", type: "object", nullable: true),
                             new OA\Property(property: "zone", type: "string", example: "Zone Nord"),
                             new OA\Property(property: "localisation", type: "string", example: "Abidjan, Cocody"),
                             new OA\Property(property: "type", type: "object", properties: [new OA\Property(property: "id", type: "integer"), new OA\Property(property: "libelle", type: "string")]),
@@ -84,13 +104,23 @@ class ApiPanneauController extends ApiInterface
         )
     )]
     #[OA\Tag(name: 'panneau')]
-    public function index(PanneauRepository $panneauRepository): Response
+    public function index(Request $request, PanneauRepository $panneauRepository): Response
     {
         try {
-            $panneaus = $panneauRepository->findAll();
-            $response =  $this->responseData($panneaus, 'group1', ['Content-Type' => 'application/json']);
+            $actifFilter = null;
+            if ($request->query->has('actif')) {
+                $raw = strtolower(trim((string) $request->query->get('actif')));
+                if (in_array($raw, ['1', 'true'], true)) {
+                    $actifFilter = true;
+                } elseif (in_array($raw, ['0', 'false'], true)) {
+                    $actifFilter = false;
+                }
+            }
+
+            $panneaus = $panneauRepository->findAllWithRelations($actifFilter);
+            $response = $this->responseData($panneaus, 'group1', ['Content-Type' => 'application/json']);
         } catch (\Exception $exception) {
-            $this->setMessage("");
+            $this->setMessage($exception->getMessage());
             $response = $this->response('[]');
         }
 
@@ -184,42 +214,57 @@ class ApiPanneauController extends ApiInterface
         LigneRepository $ligneRepository
     ): Response {
         try {
-            $panneaux = $panneauRepository->findAll();
+            $panneaux = $panneauRepository->findAllWithRelations();
 
             $data = array_map(function (Panneau $panneau) use ($ligneRepository) {
                 return [
                     'id' => $panneau->getId(),
                     'code' => $panneau->getCode(),
+                    'slug' => $panneau->getSlug(),
                     'gpsLong' => $panneau->getGpsLong(),
                     'gpsLat' => $panneau->getGpsLat(),
-                    'type' => [
+                    'gpsConfirme' => $panneau->isGpsConfirme(),
+                    'commune' => $panneau->getCommune(),
+                    'gamme' => $panneau->getGamme(),
+                    'trafic' => $panneau->getTrafic(),
+                    'disponible' => $panneau->isDisponible(),
+                    'vedette' => $panneau->isVedette(),
+                    'actif' => $panneau->isActif(),
+                    'tarifMensuel' => $panneau->getTarifMensuel(),
+                    'surface' => $panneau->getSurface(),
+                    'vignette' => $panneau->getVignette() ? [
+                        'alt' => $panneau->getVignette()->getAlt(),
+                        'path' => $panneau->getVignette()->getPath(),
+                    ] : null,
+                    'type' => $panneau->getType() ? [
                         'id' => $panneau->getType()->getId(),
                         'libelle' => $panneau->getType()->getLibelle(),
-                    ],
-                    'sousType' => [
+                    ] : null,
+                    'sousType' => $panneau->getSousType() ? [
                         'id' => $panneau->getSousType()->getId(),
                         'libelle' => $panneau->getSousType()->getLibelle(),
-                    ],
-                    'taille' => [
+                    ] : null,
+                    'taille' => $panneau->getTaille() ? [
                         'id' => $panneau->getTaille()->getId(),
                         'libelle' => $panneau->getTaille()->getDimension(),
-                    ],
-                    'localite' => [
+                        'dimension' => $panneau->getTaille()->getDimension(),
+                    ] : null,
+                    'localite' => $panneau->getLocalite() ? [
                         'id' => $panneau->getLocalite()->getId(),
                         'libelle' => $panneau->getLocalite()->getLibelle(),
-                    ],
-                    'superficie' => [
+                    ] : null,
+                    'superficie' => $panneau->getSuperficie() ? [
                         'id' => $panneau->getSuperficie()->getId(),
                         'libelle' => $panneau->getSuperficie()->getLibelle(),
-                    ],
-                    'orientation' => [
+                    ] : null,
+                    'orientation' => $panneau->getOrientation() ? [
                         'id' => $panneau->getOrientation()->getId(),
                         'libelle' => $panneau->getOrientation()->getLibelle(),
-                    ],
-                    'substrat' => [
+                    ] : null,
+                    'substrat' => $panneau->getSubstrat() ? [
                         'id' => $panneau->getSubstrat()->getId(),
                         'libelle' => $panneau->getSubstrat()->getLibelle(),
-                    ],
+                    ] : null,
                     'faces' => array_map(function (Face $face) use ($ligneRepository) {
                         $activeLignes = $ligneRepository->findActiveByFace($face->getId());
 
@@ -229,6 +274,7 @@ class ApiPanneauController extends ApiInterface
                             'etat' => $face->getEtat(),
                             'code' => $face->getCode(),
                             'prix' => $face->getPrix(),
+                            'legende' => $face->getLegende(),
                             'imagePrincipale' => [
                                 'alt' => $face->getImagePrincipale() ? $face->getImagePrincipale()->getAlt() : '',
                                 'path' => $face->getImagePrincipale() ? $face->getImagePrincipale()->getPath() : '',
@@ -241,10 +287,10 @@ class ApiPanneauController extends ApiInterface
                             }, $activeLignes),
                         ];
                     }, $panneau->getFaces()->toArray()),
-                    'specification' => [
+                    'specification' => $panneau->getSpecification() ? [
                         'id' => $panneau->getSpecification()->getId(),
                         'libelle' => $panneau->getSpecification()->getLibelle(),
-                    ],
+                    ] : null,
                     'zone' => $panneau->getZone(),
                     'localisation' => $panneau->getLocalisation(),
                 ];
@@ -351,12 +397,13 @@ class ApiPanneauController extends ApiInterface
         )
     )]
     #[OA\Tag(name: 'panneau')]
-    public function getOneByCode(PanneauRepository $panneauRepository, $code)
+    public function getOneByCode(PanneauRepository $panneauRepository, string $code)
     {
         try {
-            $panneau = $panneauRepository->findOneBy(['code' => $code]);
+            $decoded = rawurldecode($code);
+            $panneau = $panneauRepository->findOneByCodeOrSlug($decoded);
             if ($panneau) {
-                $response =  $this->responseData($panneau, 'group1', ['Content-Type' => 'application/json']);
+                $response = $this->responseData($panneau, 'group1', ['Content-Type' => 'application/json']);
             } else {
                 $this->setMessage('Cette ressource est inexistante');
                 $this->setStatusCode(300);
@@ -368,6 +415,24 @@ class ApiPanneauController extends ApiInterface
         }
 
         return $response;
+    }
+
+    #[Route('/get/one/by/slug/{slug}', methods: ['GET'])]
+    #[OA\Get(
+        summary: "Obtenir un panneau par slug",
+        description: "Retourne les détails complets d'un panneau à partir de son slug URL (ex: ivc-a-003). Endpoint public."
+    )]
+    #[OA\Parameter(
+        name: 'slug',
+        in: 'path',
+        required: true,
+        schema: new OA\Schema(type: 'string', example: 'ivc-a-003')
+    )]
+    #[OA\Response(response: 200, description: "Panneau trouvé")]
+    #[OA\Tag(name: 'panneau')]
+    public function getOneBySlug(PanneauRepository $panneauRepository, string $slug): Response
+    {
+        return $this->getOneByCode($panneauRepository, $slug);
     }
 
 
@@ -394,8 +459,19 @@ class ApiPanneauController extends ApiInterface
                         new OA\Property(property: "superficie", type: "integer", description: "ID de la superficie", example: 1),
                         new OA\Property(property: "orientation", type: "integer", description: "ID de l'orientation", example: 3),
                         new OA\Property(property: "localisation", type: "string", description: "Description de la localisation", example: "Abidjan, Cocody Riviera 2"),
-                        new OA\Property(property: "zone", type: "string", description: "Zone géographique", example: "Zone A"),
-                        new OA\Property(property: "code", type: "string", description: "Code unique du panneau", example: "PAN-001"),
+                        new OA\Property(property: "zone", type: "string", description: "ID ou code de la zone géographique", example: "1"),
+                        new OA\Property(property: "code", type: "string", description: "Code unique du panneau", example: "IVC A 003"),
+                        new OA\Property(property: "slug", type: "string", nullable: true, description: "Slug URL unique (dérivé automatiquement du code si omis)", example: "ivc-a-003"),
+                        new OA\Property(property: "commune", type: "string", nullable: true, description: "Commune (ex. Plateau, Cocody)", example: "Plateau"),
+                        new OA\Property(property: "gamme", type: "string", nullable: true, description: "Gamme du panneau (ex. SuperSign)", example: "SuperSign"),
+                        new OA\Property(property: "trafic", type: "integer", nullable: true, description: "Trafic moyen journalier", example: 85000),
+                        new OA\Property(property: "gpsConfirme", type: "boolean", description: "Position GPS confirmée", example: true),
+                        new OA\Property(property: "disponible", type: "boolean", nullable: true, description: "Forcer la disponibilité (laisser vide pour calcul automatique)"),
+                        new OA\Property(property: "vedette", type: "boolean", description: "Mettre en avant sur l'accueil", example: false),
+                        new OA\Property(property: "actif", type: "boolean", description: "Afficher sur le site public", example: true),
+                        new OA\Property(property: "tarifMensuel", type: "number", nullable: true, description: "Tarif mensuel indicatif en FCFA", example: 1960000),
+                        new OA\Property(property: "surface", type: "number", nullable: true, description: "Surface en m² (calculée depuis taille si omise)", example: 60),
+                        new OA\Property(property: "vignette", type: "string", format: "binary", description: "Image vignette de la carte (optionnelle)"),
                         new OA\Property(property: "userUpdate", type: "integer", description: "ID de l'utilisateur qui crée", example: 1),
                         new OA\Property(
                             property: "lignes",
@@ -409,8 +485,9 @@ class ApiPanneauController extends ApiInterface
                                     new OA\Property(property: "imageSecondaire2", type: "string", format: "binary", description: "Photo secondaire 2"),
                                     new OA\Property(property: "imageSecondaire3", type: "string", format: "binary", description: "Photo secondaire 3"),
                                     new OA\Property(property: "prix", type: "number", description: "Prix de la face en FCFA", example: 1500000),
-                                    new OA\Property(property: "numFace", type: "integer", description: "Numéro de la face", example: 1),
-                                    new OA\Property(property: "code", type: "string", description: "Code de la face", example: "FACE-001"),
+                                    new OA\Property(property: "numFace", type: "string", description: "Numéro ou lettre de la face (1, 2, A, B)", example: "A"),
+                                    new OA\Property(property: "code", type: "string", description: "Code de la face", example: "IVCA003-A"),
+                                    new OA\Property(property: "legende", type: "string", nullable: true, description: "Légende de la face", example: "Face A : arrivée du pont FHB"),
                                 ]
                             ),
                         ),
@@ -482,6 +559,7 @@ class ApiPanneauController extends ApiInterface
         OrientationRepository $orientationRepository,
         UserRepository $userRepository,
         SpecificationRepository $specificationRepository,
+        ZoneRepository $zoneRepository,
         Utils $utils,
     ): Response {
         try {
@@ -489,78 +567,143 @@ class ApiPanneauController extends ApiInterface
             $filePrefix  = str_slug($names);
             $filePath = $this->getUploadDir(self::UPLOAD_PATH, true);
 
-            $data = json_decode($request->getContent(), true);
+            $json = json_decode($request->getContent(), true);
+            $param = static fn (string $key, mixed $default = null): mixed => (is_array($json) && array_key_exists($key, $json))
+                ? $json[$key]
+                : $request->get($key, $default);
 
             $panneau = new Panneau();
 
-            $panneau->setGpsLat($request->get('gpsLat'));
-            $panneau->setGpsLong($request->get('gpsLong'));
+            $code = trim((string) ($param('code') ?? ''));
+            $panneau->setCode($code);
 
-            $panneau->setSpecification($specificationRepository->find($request->get('specification')));
-            $panneau->setType($typeRepository->find($request->get('type')));
+            $rawSlug = $param('slug');
+            $slugBase = ($rawSlug !== null && trim((string) $rawSlug) !== '') ? (string) $rawSlug : $code;
+            if ($slugBase !== '') {
+                $panneau->setSlug($panneauRepository->generateUniqueSlug($slugBase));
+            }
 
-            $panneau->setIllumination($illuminationRepository->find($request->get('illumination')));
-            $panneau->setSousType($sousTypeRepository->find($request->get('soustype')));
-            $panneau->setSubstrat($substratRepository->find($request->get('substrat')));
-            $panneau->setLocalite($localiteRepository->find($request->get('localite')));
-            $panneau->setTaille($tailleRepository->find($request->get('taille')));
-            $panneau->setSuperficie($superficieRepository->find($request->get('superficie')));
-            $panneau->setOrientation($orientationRepository->find($request->get('orientation')));
-            $panneau->setCode($request->get('code'));
-            $panneau->setZone($request->get('zone'));
-            $panneau->setLocalisation($request->get('localisation'));
-            $panneau->setCreatedBy($this->userRepository->find($request->get('userUpdate')));
-            $panneau->setUpdatedBy($this->userRepository->find($request->get('userUpdate')));
-            $panneau->setCreatedAtValue(new DateTime());
-            $panneau->setUpdatedAt(new DateTime());
+            $panneau->setGpsLat($param('gpsLat') ?? $param('gpslat'));
+            $panneau->setGpsLong($param('gpsLong') ?? $param('gpslong'));
 
-            $facesData = $request->get('lignes');
+            if ($param('specification')) {
+                $panneau->setSpecification($specificationRepository->find($param('specification')));
+            }
+            if ($param('type')) {
+                $panneau->setType($typeRepository->find($param('type')));
+            }
+            if ($param('illumination')) {
+                $panneau->setIllumination($illuminationRepository->find($param('illumination')));
+            }
+            $sousTypeId = $param('soustype') ?? $param('sousType');
+            if ($sousTypeId) {
+                $panneau->setSousType($sousTypeRepository->find($sousTypeId));
+            }
+            if ($param('substrat')) {
+                $panneau->setSubstrat($substratRepository->find($param('substrat')));
+            }
+            if ($param('localite')) {
+                $panneau->setLocalite($localiteRepository->find($param('localite')));
+            }
+            if ($param('taille')) {
+                $panneau->setTaille($tailleRepository->find($param('taille')));
+            }
+            if ($param('superficie')) {
+                $panneau->setSuperficie($superficieRepository->find($param('superficie')));
+            }
+            if ($param('orientation')) {
+                $panneau->setOrientation($orientationRepository->find($param('orientation')));
+            }
+
+            $zoneVal = $param('zone');
+            if ($zoneVal !== null && $zoneVal !== '') {
+                $panneau->setZone($this->resolveZone($zoneVal, $zoneRepository));
+            }
+
+            $panneau->setLocalisation($param('localisation'));
+            $panneau->setCommune($param('commune') !== null ? (string) $param('commune') : null);
+            $panneau->setGamme($param('gamme') !== null ? (string) $param('gamme') : null);
+            $panneau->setTrafic($this->parseNullableInt($param('trafic')));
+            $panneau->setTarifMensuel($this->parseNullableFloat($param('tarifMensuel')));
+            $panneau->setSurface($this->parseNullableFloat($param('surface')));
+
+            if ($param('gpsConfirme') !== null && $param('gpsConfirme') !== '') {
+                $panneau->setGpsConfirme($this->parseBool($param('gpsConfirme'), true));
+            }
+            if ($param('disponible') !== null && $param('disponible') !== '' && $param('disponible') !== 'auto') {
+                $panneau->setDisponible($this->parseBool($param('disponible'), true));
+            }
+            if ($param('vedette') !== null && $param('vedette') !== '') {
+                $panneau->setVedette($this->parseBool($param('vedette'), false));
+            }
+            if ($param('actif') !== null && $param('actif') !== '') {
+                $panneau->setActif($this->parseBool($param('actif'), true));
+            }
+
+            $vignetteFile = $request->files->get('vignette');
+            if ($vignetteFile) {
+                $vignetteFichier = $utils->sauvegardeFichier($filePath, $filePrefix, $vignetteFile, self::UPLOAD_PATH);
+                if ($vignetteFichier) {
+                    $panneau->setVignette($vignetteFichier);
+                }
+            }
+
+            $actor = $param('userUpdate') ? $this->userRepository->find($param('userUpdate')) : null;
+            $panneau->setCreatedBy($actor);
+            $panneau->setUpdatedBy($actor);
+            $panneau->setCreatedAtValue();
+            $panneau->setUpdatedAt();
+
+            $facesData = $param('lignes') ?? [];
             $uploadedFiles = $request->files->get('lignes');
 
-            foreach ($facesData as $index => $faceData) {
+            if (is_array($facesData)) {
+                foreach ($facesData as $index => $faceData) {
+                    if (!is_array($faceData)) {
+                        continue;
+                    }
+                    $newFace = new Face();
+                    $newFace
+                        ->setNumFace((string) ($faceData['numFace'] ?? ''))
+                        ->setCode((string) ($faceData['code'] ?? ''))
+                        ->setPrix((string) ($faceData['prix'] ?? '0'))
+                        ->setLegende(isset($faceData['legende']) && $faceData['legende'] !== null ? (string) $faceData['legende'] : null);
 
-                $newFace = new Face();
-                $newFace
-                    ->setNumFace($faceData['numFace'])
-                    ->setCode($faceData['code'])
-                    ->setPrix($faceData['prix']);
+                    if (isset($uploadedFiles[$index])) {
+                        $fileKeys = [
+                            'imagePrincipale',
+                            'imageSecondaire1',
+                            'imageSecondaire2',
+                            'imageSecondaire3',
+                        ];
 
-                if (isset($uploadedFiles[$index])) {
-                    $fileKeys = [
-                        'imagePrincipale',
-                        'imageSecondaire1',
-                        'imageSecondaire2',
-                        'imageSecondaire3',
-                    ];
-
-                    foreach ($fileKeys as $key) {
-                        if (!empty($uploadedFiles[$index][$key])) {
-                            $uploadedFile = $uploadedFiles[$index][$key];
-                            $fichier = $utils->sauvegardeFichier($filePath, $filePrefix, $uploadedFile, self::UPLOAD_PATH);
-                            if ($fichier) {
-                                $setter = 'set' . ucfirst($key);
-                                $newFace->$setter($fichier);
+                        foreach ($fileKeys as $key) {
+                            if (!empty($uploadedFiles[$index][$key])) {
+                                $uploadedFile = $uploadedFiles[$index][$key];
+                                $fichier = $utils->sauvegardeFichier($filePath, $filePrefix, $uploadedFile, self::UPLOAD_PATH);
+                                if ($fichier) {
+                                    $setter = 'set' . ucfirst($key);
+                                    $newFace->$setter($fichier);
+                                }
                             }
                         }
                     }
+
+                    $newFace->setCreatedBy($actor);
+                    $newFace->setUpdatedBy($actor);
+                    $newFace->setCreatedAtValue();
+                    $newFace->setUpdatedAt();
+
+                    $panneau->addFace($newFace);
                 }
-
-                $user = $this->userRepository->find($request->get('userUpdate'));
-
-                $newFace->setCreatedBy($user);
-                $newFace->setUpdatedBy($user);
-                $newFace->setCreatedAtValue(new \DateTime());
-                $newFace->setUpdatedAt(new \DateTime());
-
-                $panneau->addFace($newFace);
             }
 
             $errorResponse = $this->errorResponse($panneau);
             if ($errorResponse !== null) {
                 return $errorResponse;
-            } else {
-                $panneauRepository->add($panneau, true);
             }
+
+            $panneauRepository->add($panneau, true);
         } catch (\Throwable $th) {
             return $this->respondBadRequest(
                 [
@@ -595,8 +738,19 @@ class ApiPanneauController extends ApiInterface
                         new OA\Property(property: "taille", type: "integer", description: "ID de la taille", example: 2),
                         new OA\Property(property: "superficie", type: "integer", description: "ID de la superficie", example: 1),
                         new OA\Property(property: "orientation", type: "integer", description: "ID de l'orientation", example: 3),
-                        new OA\Property(property: "code", type: "string", description: "Code du panneau", example: "PAN-001"),
-                        new OA\Property(property: "zone", type: "string", example: "Zone A"),
+                        new OA\Property(property: "code", type: "string", description: "Code du panneau", example: "IVC A 003"),
+                        new OA\Property(property: "slug", type: "string", nullable: true, example: "ivc-a-003"),
+                        new OA\Property(property: "commune", type: "string", nullable: true, example: "Plateau"),
+                        new OA\Property(property: "gamme", type: "string", nullable: true, example: "SuperSign"),
+                        new OA\Property(property: "trafic", type: "integer", nullable: true, example: 85000),
+                        new OA\Property(property: "gpsConfirme", type: "boolean", example: true),
+                        new OA\Property(property: "disponible", type: "boolean", nullable: true),
+                        new OA\Property(property: "vedette", type: "boolean", example: false),
+                        new OA\Property(property: "actif", type: "boolean", example: true),
+                        new OA\Property(property: "tarifMensuel", type: "number", nullable: true, example: 1960000),
+                        new OA\Property(property: "surface", type: "number", nullable: true, example: 60),
+                        new OA\Property(property: "vignette", type: "string", format: "binary"),
+                        new OA\Property(property: "zone", type: "string", example: "1"),
                         new OA\Property(property: "localisation", type: "string", example: "Abidjan, Cocody"),
                         new OA\Property(property: "userUpdate", type: "integer", description: "ID de l'utilisateur qui effectue la modification", example: 1),
                     ],
@@ -649,7 +803,7 @@ class ApiPanneauController extends ApiInterface
     #[OA\Tag(name: 'panneau')]
     public function update(
         Request $request,
-        Panneau $panneau,
+        ?Panneau $panneau,
         PanneauRepository $panneauRepository,
         TypeRepository $typeRepository,
         IlluminationRepository $illuminationRepository,
@@ -660,45 +814,141 @@ class ApiPanneauController extends ApiInterface
         SuperficieRepository $superficieRepository,
         OrientationRepository $orientationRepository,
         SpecificationRepository $specificationRepository,
-        UserRepository $userRepository
+        ZoneRepository $zoneRepository,
+        UserRepository $userRepository,
+        Utils $utils
     ): Response {
         try {
-            $data = json_decode($request->getContent());
-            if ($panneau != null) {
+            $json = json_decode($request->getContent(), true);
+            $hasParam = static fn (string $key): bool => (is_array($json) && array_key_exists($key, $json))
+                || $request->request->has($key)
+                || $request->query->has($key);
+            $param = static fn (string $key, mixed $default = null): mixed => (is_array($json) && array_key_exists($key, $json))
+                ? $json[$key]
+                : $request->get($key, $default);
 
-                $panneau->setCode($request->get('code'));
-                $panneau->setGpsLat($request->get('gpslat'));
-                $panneau->setGpsLong($request->get('gpslong'));
-                $panneau->setSpecification($specificationRepository->find($request->get('specification')));
-                $panneau->setType($typeRepository->find($request->get('type')));
-                $panneau->setIllumination($illuminationRepository->find($request->get('illumination')));
-                $panneau->setSousType($sousTypeRepository->find($request->get('soustype')));
-                $panneau->setSubstrat($substratRepository->find($request->get('substrat')));
-                $panneau->setLocalite($localiteRepository->find($request->get('localite')));
-                $panneau->setTaille($tailleRepository->find($request->get('taille')));
-                $panneau->setSuperficie($superficieRepository->find($request->get('superficie')));
-                $panneau->setOrientation($orientationRepository->find($request->get('orientation')));
-                $panneau->setZone($request->get('zone'));
-                $panneau->setLocalisation($request->get('localisation'));
+            if ($panneau !== null) {
+                if ($hasParam('code') && trim((string) $param('code')) !== '') {
+                    $panneau->setCode(trim((string) $param('code')));
+                }
 
-                $panneau->setUpdatedBy($this->userRepository->find($request->get('userUpdate')));
-                $panneau->setUpdatedAt(new \DateTime());
+                if ($hasParam('slug')) {
+                    $rawSlug = trim((string) ($param('slug') ?? ''));
+                    $slugSource = $rawSlug !== '' ? $rawSlug : (string) $panneau->getCode();
+                    if ($slugSource !== '') {
+                        $panneau->setSlug($panneauRepository->generateUniqueSlug($slugSource, $panneau->getId()));
+                    }
+                } elseif ($panneau->getCode() && !$panneau->getSlug()) {
+                    $panneau->setSlug($panneauRepository->generateUniqueSlug($panneau->getCode(), $panneau->getId()));
+                }
+
+                if ($hasParam('gpsLat') || $hasParam('gpslat')) {
+                    $panneau->setGpsLat($param('gpsLat') ?? $param('gpslat'));
+                }
+                if ($hasParam('gpsLong') || $hasParam('gpslong')) {
+                    $panneau->setGpsLong($param('gpsLong') ?? $param('gpslong'));
+                }
+                if ($hasParam('specification') && $param('specification') !== null && $param('specification') !== '') {
+                    $panneau->setSpecification($specificationRepository->find($param('specification')));
+                }
+                if ($hasParam('type') && $param('type') !== null && $param('type') !== '') {
+                    $panneau->setType($typeRepository->find($param('type')));
+                }
+                if ($hasParam('illumination') && $param('illumination') !== null && $param('illumination') !== '') {
+                    $panneau->setIllumination($illuminationRepository->find($param('illumination')));
+                }
+                if ($hasParam('soustype') || $hasParam('sousType')) {
+                    $stVal = $param('soustype') ?? $param('sousType');
+                    if ($stVal !== null && $stVal !== '') {
+                        $panneau->setSousType($sousTypeRepository->find($stVal));
+                    }
+                }
+                if ($hasParam('substrat') && $param('substrat') !== null && $param('substrat') !== '') {
+                    $panneau->setSubstrat($substratRepository->find($param('substrat')));
+                }
+                if ($hasParam('localite') && $param('localite') !== null && $param('localite') !== '') {
+                    $panneau->setLocalite($localiteRepository->find($param('localite')));
+                }
+                if ($hasParam('taille') && $param('taille') !== null && $param('taille') !== '') {
+                    $panneau->setTaille($tailleRepository->find($param('taille')));
+                }
+                if ($hasParam('superficie') && $param('superficie') !== null && $param('superficie') !== '') {
+                    $panneau->setSuperficie($superficieRepository->find($param('superficie')));
+                }
+                if ($hasParam('orientation') && $param('orientation') !== null && $param('orientation') !== '') {
+                    $panneau->setOrientation($orientationRepository->find($param('orientation')));
+                }
+                if ($hasParam('zone')) {
+                    $zoneVal = $param('zone');
+                    $panneau->setZone(($zoneVal !== null && $zoneVal !== '') ? $this->resolveZone($zoneVal, $zoneRepository) : null);
+                }
+                if ($hasParam('localisation')) {
+                    $panneau->setLocalisation($param('localisation'));
+                }
+                if ($hasParam('commune')) {
+                    $panneau->setCommune($param('commune') !== null ? (string) $param('commune') : null);
+                }
+                if ($hasParam('gamme')) {
+                    $panneau->setGamme($param('gamme') !== null ? (string) $param('gamme') : null);
+                }
+                if ($hasParam('trafic')) {
+                    $panneau->setTrafic($this->parseNullableInt($param('trafic')));
+                }
+                if ($hasParam('tarifMensuel')) {
+                    $panneau->setTarifMensuel($this->parseNullableFloat($param('tarifMensuel')));
+                }
+                if ($hasParam('surface')) {
+                    $panneau->setSurface($this->parseNullableFloat($param('surface')));
+                }
+                if ($hasParam('gpsConfirme') && $param('gpsConfirme') !== '') {
+                    $panneau->setGpsConfirme($this->parseBool($param('gpsConfirme'), true));
+                }
+                if ($hasParam('disponible')) {
+                    $dispVal = $param('disponible');
+                    if ($dispVal === null || $dispVal === '' || $dispVal === 'auto') {
+                        $panneau->setDisponible(null);
+                    } else {
+                        $panneau->setDisponible($this->parseBool($dispVal, true));
+                    }
+                }
+                if ($hasParam('vedette') && $param('vedette') !== '') {
+                    $panneau->setVedette($this->parseBool($param('vedette'), false));
+                }
+                if ($hasParam('actif') && $param('actif') !== '') {
+                    $panneau->setActif($this->parseBool($param('actif'), true));
+                }
+
+                $vignetteFile = $request->files->get('vignette');
+                if ($vignetteFile) {
+                    $filePrefix = str_slug('document_01');
+                    $filePath = $this->getUploadDir(self::UPLOAD_PATH, true);
+                    $vignetteFichier = $utils->sauvegardeFichier($filePath, $filePrefix, $vignetteFile, self::UPLOAD_PATH);
+                    if ($vignetteFichier) {
+                        $panneau->setVignette($vignetteFichier);
+                    }
+                }
+
+                $actor = $param('userUpdate') ? $this->userRepository->find($param('userUpdate')) : null;
+                if ($actor !== null) {
+                    $panneau->setUpdatedBy($actor);
+                }
+                $panneau->setUpdatedAt();
+
                 $errorResponse = $this->errorResponse($panneau);
-
                 if ($errorResponse !== null) {
                     return $errorResponse;
-                } else {
-                    $panneauRepository->add($panneau, true);
                 }
+
+                $panneauRepository->add($panneau, true);
 
                 $response = $this->responseData($panneau, 'group1', ['Content-Type' => 'application/json']);
             } else {
-                $this->setMessage("Cette ressource est inexsitante");
+                $this->setMessage("Cette ressource est inexistante");
                 $this->setStatusCode(300);
                 $response = $this->response('[]');
             }
         } catch (\Exception $exception) {
-            $this->setMessage("");
+            $this->setMessage($exception->getMessage());
             $response = $this->response('[]');
         }
         return $response;
@@ -812,5 +1062,67 @@ class ApiPanneauController extends ApiInterface
             $response = $this->response('[]');
         }
         return $response;
+    }
+
+    private function resolveZone(mixed $zoneVal, ZoneRepository $zoneRepository): ?\App\Entity\Zone
+    {
+        if ($zoneVal instanceof \App\Entity\Zone) {
+            return $zoneVal;
+        }
+        if (is_array($zoneVal) && isset($zoneVal['id'])) {
+            return $zoneRepository->find($zoneVal['id']);
+        }
+        $raw = trim((string) $zoneVal);
+        if ($raw === '') {
+            return null;
+        }
+        if (ctype_digit($raw)) {
+            $byId = $zoneRepository->find((int) $raw);
+            if ($byId !== null) {
+                return $byId;
+            }
+        }
+
+        return $zoneRepository->findOneBy(['code' => $raw])
+            ?? $zoneRepository->findOneBy(['libelle' => $raw]);
+    }
+
+    private function parseBool(mixed $value, bool $default = false): bool
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+        if (is_int($value)) {
+            return $value !== 0;
+        }
+        $str = strtolower(trim((string) $value));
+        if (in_array($str, ['1', 'true', 'yes', 'oui', 'on'], true)) {
+            return true;
+        }
+        if (in_array($str, ['0', 'false', 'no', 'non', 'off'], true)) {
+            return false;
+        }
+
+        return $default;
+    }
+
+    private function parseNullableInt(mixed $value): ?int
+    {
+        if ($value === null || trim((string) $value) === '') {
+            return null;
+        }
+        $cleaned = preg_replace('/\s+/', '', (string) $value);
+
+        return is_numeric($cleaned) ? (int) $cleaned : null;
+    }
+
+    private function parseNullableFloat(mixed $value): ?float
+    {
+        if ($value === null || trim((string) $value) === '') {
+            return null;
+        }
+        $cleaned = str_replace(',', '.', (string) preg_replace('/\s+/', '', (string) $value));
+
+        return is_numeric($cleaned) ? (float) $cleaned : null;
     }
 }

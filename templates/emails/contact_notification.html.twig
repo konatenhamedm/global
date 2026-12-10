@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Nouveau message de contact — {{ contact.objetLibelle }}</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5; max-width: 640px; margin: 0 auto; padding: 20px;">
+    <h2 style="color: #111827; border-bottom: 2px solid #f59e0b; padding-bottom: 8px;">
+        Nouveau message — {{ contact.objetLibelle }}
+    </h2>
+
+    <ul>
+        <li><strong>De :</strong> {{ contact.prenom }} {{ contact.nom }}</li>
+        <li><strong>E-mail :</strong> <a href="mailto:{{ contact.email }}">{{ contact.email }}</a></li>
+        {% if contact.telephone %}
+            <li><strong>Téléphone :</strong> {{ contact.telephone }}</li>
+        {% endif %}
+        <li><strong>Objet :</strong> {{ contact.objetLibelle }} ({{ contact.objet }})</li>
+        <li><strong>Date :</strong> {{ contact.createdAt|date('d/m/Y H:i') }}</li>
+    </ul>
+
+    <h3>Message</h3>
+    <p style="background: #f9fafb; padding: 12px; border-left: 3px solid #f59e0b; white-space: pre-line;">{{ contact.message }}</p>
+</body>
+</html>

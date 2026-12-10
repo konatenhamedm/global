@@ -10,6 +10,7 @@ use Symfony\Component\Serializer\Annotation\Groups as Group;
 
 
 #[ORM\Entity(repositoryClass: ClientRepository::class)]
+#[ORM\HasLifecycleCallbacks]
 class Client extends Personne
 {
     
@@ -25,6 +26,13 @@ class Client extends Personne
     #[ORM\Column(length: 255,nullable: true)]
     #[Group(["group1","group_commande"])]
     private ?string $email = null;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $entreprise = null;
+
+    #[ORM\Column(type: 'datetime_immutable', nullable: true)]
+    #[Group(["group1"])]
+    private ?\DateTimeImmutable $consentementAt = null;
 
     #[ORM\Column(length: 255,nullable: true)]
     #[Group(["group1"])]
@@ -79,7 +87,7 @@ class Client extends Personne
         return $this->nom;
     }
 
-    public function setNom(string $nom): static
+    public function setNom(?string $nom): static
     {
         $this->nom = $nom;
 
@@ -91,7 +99,7 @@ class Client extends Personne
         return $this->prenoms;
     }
 
-    public function setPrenoms(string $prenoms): static
+    public function setPrenoms(?string $prenoms): static
     {
         $this->prenoms = $prenoms;
 
@@ -103,9 +111,41 @@ class Client extends Personne
         return $this->email;
     }
 
-    public function setEmail(string $email): static
+    public function setEmail(?string $email): static
     {
         $this->email = $email;
+
+        return $this;
+    }
+
+    #[Group(["group1", "group_commande"])]
+    public function getEntreprise(): ?string
+    {
+        if ($this->entreprise !== null && trim($this->entreprise) !== '') {
+            return $this->entreprise;
+        }
+
+        return $this->denomination;
+    }
+
+    public function setEntreprise(?string $entreprise): static
+    {
+        $this->entreprise = $entreprise !== null ? trim($entreprise) : null;
+        if ($this->entreprise === '') {
+            $this->entreprise = null;
+        }
+
+        return $this;
+    }
+
+    public function getConsentementAt(): ?\DateTimeImmutable
+    {
+        return $this->consentementAt;
+    }
+
+    public function setConsentementAt(?\DateTimeImmutable $consentementAt): static
+    {
+        $this->consentementAt = $consentementAt;
 
         return $this;
     }
@@ -115,7 +155,7 @@ class Client extends Personne
         return $this->registreCommerce;
     }
 
-    public function setRegistreCommerce(string $registreCommerce): static
+    public function setRegistreCommerce(?string $registreCommerce): static
     {
         $this->registreCommerce = $registreCommerce;
 
@@ -127,7 +167,7 @@ class Client extends Personne
         return $this->denomination;
     }
 
-    public function setDenomination(string $denomination): static
+    public function setDenomination(?string $denomination): static
     {
         $this->denomination = $denomination;
 
@@ -139,7 +179,7 @@ class Client extends Personne
         return $this->compteContribuable;
     }
 
-    public function setCompteContribuable(string $compteContribuable): static
+    public function setCompteContribuable(?string $compteContribuable): static
     {
         $this->compteContribuable = $compteContribuable;
 
@@ -151,7 +191,7 @@ class Client extends Personne
         return $this->adresse;
     }
 
-    public function setAdresse(string $adresse): static
+    public function setAdresse(?string $adresse): static
     {
         $this->adresse = $adresse;
 
@@ -163,7 +203,7 @@ class Client extends Personne
         return $this->telComptabilite;
     }
 
-    public function setTelComptabilite(string $telComptabilite): static
+    public function setTelComptabilite(?string $telComptabilite): static
     {
         $this->telComptabilite = $telComptabilite;
 
@@ -175,7 +215,7 @@ class Client extends Personne
         return $this->emailComptabilite;
     }
 
-    public function setEmailComptabilite(string $emailComptabilite): static
+    public function setEmailComptabilite(?string $emailComptabilite): static
     {
         $this->emailComptabilite = $emailComptabilite;
 
@@ -187,7 +227,7 @@ class Client extends Personne
         return $this->nomStructureFacture;
     }
 
-    public function setNomStructureFacture(string $nomStructureFacture): static
+    public function setNomStructureFacture(?string $nomStructureFacture): static
     {
         $this->nomStructureFacture = $nomStructureFacture;
 
@@ -199,7 +239,7 @@ class Client extends Personne
         return $this->localisation;
     }
 
-    public function setLocalisation(string $localisation): static
+    public function setLocalisation(?string $localisation): static
     {
         $this->localisation = $localisation;
 

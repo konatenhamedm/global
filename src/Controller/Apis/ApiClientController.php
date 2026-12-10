@@ -34,6 +34,7 @@ use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 #[Route('/api/client')]
 class ApiClientController extends ApiInterface
 {
+    #[Route('', methods: ['GET'])]
     #[Route('/', methods: ['GET'])]
     #[OA\Get(
         summary: "Lister tous les clients",
@@ -121,6 +122,7 @@ class ApiClientController extends ApiInterface
                         new OA\Property(property: "typeClient", type: "string", enum: ["individual", "entreprise"], example: "individual"),
                         new OA\Property(property: "nom", type: "string", example: "KONATÉ"),
                         new OA\Property(property: "prenoms", type: "string", example: "Hamédine"),
+                        new OA\Property(property: "entreprise", type: "string", nullable: true, example: "Société X"),
                         new OA\Property(property: "contact", type: "string", example: "+2250101020304"),
                         new OA\Property(property: "email", type: "string", example: "client@example.com"),
                         new OA\Property(property: "denomination", type: "string", nullable: true, example: null),
@@ -173,6 +175,7 @@ class ApiClientController extends ApiInterface
                         new OA\Property(property: "type", type: "string", description: "Code du type de client", enum: ["individual", "entreprise"], example: "individual"),
                         new OA\Property(property: "nom", type: "string", description: "Nom (si particulier)", example: "KONATÉ"),
                         new OA\Property(property: "prenoms", type: "string", description: "Prénoms (si particulier)", example: "Hamédine"),
+                        new OA\Property(property: "entreprise", type: "string", nullable: true, description: "Entreprise (si particulier)", example: "Société X"),
                         new OA\Property(property: "contact", type: "string", example: "+2250101020304"),
                         new OA\Property(property: "email", type: "string", format: "email", example: "client@example.com"),
                         new OA\Property(property: "registreCommerce", type: "string", description: "Registre de commerce (si entreprise)", example: "RC/ABJ/2024/001"),
@@ -225,45 +228,69 @@ class ApiClientController extends ApiInterface
     #[OA\Tag(name: 'client')]
     public function create(Request $request, TypeClientRepository $typeClientRepository, ClientRepository $clientRepository, GenreRepository $genreRepository, CiviliteRepository $civiliteRepository, FonctionRepository $fonctionRepository, UserRepository $userRepository): Response
     {
-        $data = json_decode($request->getContent(), true);
+        $json = json_decode($request->getContent(), true);
+        $param = static fn (string $key, mixed $default = null): mixed => (is_array($json) && array_key_exists($key, $json))
+            ? $json[$key]
+            : $request->get($key, $default);
 
         $client = new Client();
 
-        $type = $typeClientRepository->findOneBy(['code' => $request->get('type')])->getCode();
-
-        if ($type == "individual") {
-            $client->setTypeClient($type);
-            $client->setNom($request->get('nom'));
-            $client->setPrenoms($request->get('prenoms'));
-            $client->setContact($request->get('contact'));
-            $client->setEmail($request->get('email'));
-        } else {
-            $client->setTypeClient($type);
-            $client->setDenomination($request->get('denomination'));
-            $client->setCompteContribuable($request->get('compteContribuable'));
-            $client->setAdresse($request->get('addresse'));
-            $client->setTelComptabilite($request->get('telComptabilite'));
-            $client->setEmailComptabilite($request->get('emailComptabilite'));
-            $client->setNomStructureFacture($request->get('nomStructureFacture'));
-            $client->setLocalisation($request->get('localisation'));
-            $client->setRegistreCommerce($request->get('registreCommerce'));
-            $client->setEmail($request->get('email'));
-            $client->setContact($request->get('contact'));
+        $typeCode = trim((string) ($param('type', 'individual') ?: 'individual'));
+        $typeClientObj = $typeClientRepository->findOneBy(['code' => $typeCode]);
+        if ($typeClientObj === null) {
+            $typeClientObj = new TypeClient();
+            $typeClientObj->setCode($typeCode);
+            $typeClientObj->setLibelle($typeCode === 'individual' ? 'Particulier' : 'Entreprise');
+            $this->em->persist($typeClientObj);
         }
 
-        $client->setCreatedBy($this->userRepository->find($request->get('userUpdate')));
-        $client->setUpdatedBy($this->userRepository->find($request->get('userUpdate')));
-        $client->setCreatedAtValue(new DateTime());
-        $client->setUpdatedAt(new DateTime());
+        $client->setTypeClient($typeClientObj);
+
+        if ($typeClientObj->getCode() === 'individual') {
+            $client->setNom($param('nom'));
+            $client->setPrenoms($param('prenoms'));
+            $client->setContact($param('contact'));
+            $client->setEmail($param('email'));
+            $client->setEntreprise($param('entreprise'));
+        } else {
+            $client->setDenomination($param('denomination'));
+            $client->setCompteContribuable($param('compteContribuable'));
+            $client->setAdresse($param('adresse') ?? $param('addresse'));
+            $client->setTelComptabilite($param('telComptabilite'));
+            $client->setEmailComptabilite($param('emailComptabilite'));
+            $client->setNomStructureFacture($param('nomStructureFacture'));
+            $client->setLocalisation($param('localisation'));
+            $client->setRegistreCommerce($param('registreCommerce'));
+            $client->setEmail($param('email'));
+            $client->setContact($param('contact'));
+            if ($param('entreprise') !== null) {
+                $client->setEntreprise($param('entreprise'));
+            }
+        }
+
+        $actor = $param('userUpdate') ? $this->userRepository->find($param('userUpdate')) : null;
+        if ($actor === null && $this->getUser() instanceof User) {
+            $actor = $this->getUser();
+        }
+        $client->setCreatedBy($actor);
+        $client->setUpdatedBy($actor);
+        $client->setCreatedAtValue();
+        $client->setUpdatedAt();
 
         $errorResponse = $this->errorResponse($client);
         if ($errorResponse !== null) {
             return $errorResponse;
-        } else {
-            $user = $userRepository->find($request->get('userId'));
-            $clientRepository->add($client, true);
-            $user->setPersonne($client);
-            $userRepository->add($user, true);
+        }
+
+        $clientRepository->add($client, true);
+
+        $userId = $param('userId');
+        if ($userId) {
+            $user = $userRepository->find($userId);
+            if ($user instanceof User) {
+                $user->setPersonne($client);
+                $userRepository->add($user, true);
+            }
         }
 
         return $this->responseData($client, 'group1', ['Content-Type' => 'application/json']);
@@ -283,6 +310,7 @@ class ApiClientController extends ApiInterface
                         new OA\Property(property: "type", type: "string", enum: ["individual", "entreprise"], example: "individual"),
                         new OA\Property(property: "nom", type: "string", example: "KONATÉ"),
                         new OA\Property(property: "prenoms", type: "string", example: "Hamédine"),
+                        new OA\Property(property: "entreprise", type: "string", nullable: true, example: "Société X"),
                         new OA\Property(property: "contact", type: "string", example: "+2250101020304"),
                         new OA\Property(property: "email", type: "string", format: "email", example: "client@example.com"),
                         new OA\Property(property: "registreCommerce", type: "string", nullable: true, example: null),
@@ -342,50 +370,102 @@ class ApiClientController extends ApiInterface
         )
     )]
     #[OA\Tag(name: 'client')]
-    public function update(Request $request, Client $client, ClientRepository $clientRepository, GenreRepository $genreRepository, CiviliteRepository $civiliteRepository, FonctionRepository $fonctionRepository): Response
+    public function update(Request $request, ?Client $client, ClientRepository $clientRepository, TypeClientRepository $typeClientRepository, GenreRepository $genreRepository, CiviliteRepository $civiliteRepository, FonctionRepository $fonctionRepository): Response
     {
         try {
-            $data = json_decode($request->getContent());
-            if ($client != null) {
+            $json = json_decode($request->getContent(), true);
+            $hasParam = static fn (string $key): bool => (is_array($json) && array_key_exists($key, $json))
+                || $request->request->has($key)
+                || $request->query->has($key);
+            $param = static fn (string $key, mixed $default = null): mixed => (is_array($json) && array_key_exists($key, $json))
+                ? $json[$key]
+                : $request->get($key, $default);
 
-                $typeClient = $client->getTypeClient()->getCode();
-                if ($typeClient == "individual") {
-                    $client->setNom($request->get('nom'));
-                    $client->setPrenoms($request->get('prenoms'));
-                    $client->setContact($request->get('contact'));
-                    $client->setEmail($request->get('email'));
-                } else {
-                    $client->setDenomination($request->get('denomination'));
-                    $client->setCompteContribuable($request->get('compteContribuable'));
-                    $client->setAdresse($request->get('adresse'));
-                    $client->setTelComptabilite($request->get('telComptabilite'));
-                    $client->setEmailComptabilite($request->get('emailComptabilite'));
-                    $client->setNomStructureFacture($request->get('nomStructureFacture'));
-                    $client->setLocalisation($request->get('localisation'));
-                    $client->setRegistreCommerce($request->get('registreCommerce'));
-                    $client->setEmail($request->get('email'));
-                    $client->setContact($request->get('contact'));
+            if ($client !== null) {
+                $typeClientCode = $client->getTypeClient()?->getCode() ?? (string) ($param('type', 'individual') ?: 'individual');
+                if ($client->getTypeClient() === null) {
+                    $typeObj = $typeClientRepository->findOneBy(['code' => $typeClientCode]);
+                    if ($typeObj !== null) {
+                        $client->setTypeClient($typeObj);
+                    }
                 }
 
-                $client->setCreatedBy($this->userRepository->find($request->get('userUpdate')));
-                $client->setUpdatedBy($this->userRepository->find($request->get('userUpdate')));
-                $client->setUpdatedAt(new \DateTime());
-                $errorResponse = $this->errorResponse($client);
+                if ($typeClientCode === 'individual') {
+                    if ($hasParam('nom')) {
+                        $client->setNom($param('nom'));
+                    }
+                    if ($hasParam('prenoms')) {
+                        $client->setPrenoms($param('prenoms'));
+                    }
+                    if ($hasParam('contact')) {
+                        $client->setContact($param('contact'));
+                    }
+                    if ($hasParam('email')) {
+                        $client->setEmail($param('email'));
+                    }
+                    if ($hasParam('entreprise')) {
+                        $client->setEntreprise($param('entreprise'));
+                    }
+                } else {
+                    if ($hasParam('denomination')) {
+                        $client->setDenomination($param('denomination'));
+                    }
+                    if ($hasParam('compteContribuable')) {
+                        $client->setCompteContribuable($param('compteContribuable'));
+                    }
+                    if ($hasParam('adresse') || $hasParam('addresse')) {
+                        $client->setAdresse($param('adresse') ?? $param('addresse'));
+                    }
+                    if ($hasParam('telComptabilite')) {
+                        $client->setTelComptabilite($param('telComptabilite'));
+                    }
+                    if ($hasParam('emailComptabilite')) {
+                        $client->setEmailComptabilite($param('emailComptabilite'));
+                    }
+                    if ($hasParam('nomStructureFacture')) {
+                        $client->setNomStructureFacture($param('nomStructureFacture'));
+                    }
+                    if ($hasParam('localisation')) {
+                        $client->setLocalisation($param('localisation'));
+                    }
+                    if ($hasParam('registreCommerce')) {
+                        $client->setRegistreCommerce($param('registreCommerce'));
+                    }
+                    if ($hasParam('email')) {
+                        $client->setEmail($param('email'));
+                    }
+                    if ($hasParam('contact')) {
+                        $client->setContact($param('contact'));
+                    }
+                    if ($hasParam('entreprise')) {
+                        $client->setEntreprise($param('entreprise'));
+                    }
+                }
 
+                $actor = $param('userUpdate') ? $this->userRepository->find($param('userUpdate')) : null;
+                if ($actor === null && $this->getUser() instanceof User) {
+                    $actor = $this->getUser();
+                }
+                if ($actor !== null) {
+                    $client->setUpdatedBy($actor);
+                }
+                $client->setUpdatedAt();
+
+                $errorResponse = $this->errorResponse($client);
                 if ($errorResponse !== null) {
                     return $errorResponse;
-                } else {
-                    $clientRepository->add($client, true);
                 }
+
+                $clientRepository->add($client, true);
 
                 $response = $this->responseData($client, 'group1', ['Content-Type' => 'application/json']);
             } else {
-                $this->setMessage("Cette ressource est inexsitante");
+                $this->setMessage("Cette ressource est inexistante");
                 $this->setStatusCode(300);
                 $response = $this->response('[]');
             }
         } catch (\Exception $exception) {
-            $this->setMessage("");
+            $this->setMessage($exception->getMessage());
             $response = $this->response('[]');
         }
         return $response;

@@ -5,11 +5,13 @@ namespace App\Entity;
 use App\Repository\FaceRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Annotation\Groups as Group;
 
 
 #[ORM\Entity(repositoryClass: FaceRepository::class)]
+#[ORM\HasLifecycleCallbacks]
 class Face
 {
     use TraitEntity; 
@@ -87,6 +89,10 @@ class Face
     #[ORM\JoinColumn(nullable: true)]
     #[Group(["fichier", "group1"])]
     private ?Fichier $imageSecondaire3 = null;
+
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    #[Group(["group1", "group_commande"])]
+    private ?string $legende = null;
 
 
 
@@ -264,5 +270,49 @@ class Face
         $this->imageSecondaire3 = $imageSecondaire3;
 
         return $this;
+    }
+
+    public function getLegende(): ?string
+    {
+        return $this->legende;
+    }
+
+    public function setLegende(?string $legende): static
+    {
+        $this->legende = $legende !== null ? trim($legende) : null;
+        if ($this->legende === '') {
+            $this->legende = null;
+        }
+
+        return $this;
+    }
+
+    public function isOccupiedOn(\DateTimeInterface $date): bool
+    {
+        $dayStart = (new \DateTimeImmutable($date->format('Y-m-d')))->setTime(0, 0, 0);
+        $dayEnd = (new \DateTimeImmutable($date->format('Y-m-d')))->setTime(23, 59, 59);
+
+        foreach ($this->lignes as $ligne) {
+            $debut = $ligne->getDateDebut();
+            $fin = $ligne->getDateFin();
+            if ($debut !== null && $fin !== null && $debut <= $dayEnd && $fin >= $dayStart) {
+                $commande = $ligne->getCommande();
+                $etatCommande = $commande ? strtolower((string) $commande->getEtat()) : '';
+                if (!in_array($etatCommande, ['annule', 'annulee', 'cancelled'], true)) {
+                    return true;
+                }
+            }
+        }
+
+        if (in_array($this->etat, ['Reserve', 'Encours'], true)) {
+            if ($this->dateDebut !== null && $this->dateFin !== null) {
+                return $this->dateDebut <= $dayEnd && $this->dateFin >= $dayStart;
+            }
+            if ($this->dateDebut === null && $this->dateFin === null) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

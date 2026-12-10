@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Accusé de réception — {{ demande.numero }}</title>
+</head>
+<body style="font-family: Arial, sans-serif; color: #1f2937; line-height: 1.5; max-width: 640px; margin: 0 auto; padding: 20px;">
+    <h2 style="color: #111827; border-bottom: 2px solid #f59e0b; padding-bottom: 8px;">
+        GLOBAL OUTDOOR — Demande de devis reçue
+    </h2>
+
+    <p>Bonjour {{ demande.prenom }} {{ demande.nom }},</p>
+
+    <p>
+        Nous avons bien reçu votre demande de devis sous la référence
+        <strong>{{ demande.numero }}</strong>. Notre équipe commerciale l'examine et reviendra vers vous dans les meilleurs délais.
+    </p>
+
+    <h3>Récapitulatif de votre demande</h3>
+    <ul>
+        <li><strong>Référence :</strong> {{ demande.numero }}</li>
+        {% if demande.entreprise %}
+            <li><strong>Entreprise :</strong> {{ demande.entreprise }}</li>
+        {% endif %}
+        <li><strong>Téléphone :</strong> {{ demande.telephone }}</li>
+        <li><strong>Date de début souhaitée :</strong> {{ demande.dateDebutSouhaitee ? demande.dateDebutSouhaitee|date('d/m/Y') : 'À définir' }}</li>
+        <li><strong>Durée :</strong> {{ demande.dureeLibelle ?: (demande.dureeMois ? demande.dureeMois ~ ' mois' : 'À définir ensemble') }}</li>
+    </ul>
+
+    {% if panneaux is not empty %}
+        <h4>Panneaux sélectionnés</h4>
+        <ul>
+            {% for item in panneaux %}
+                <li><strong>{{ item.code }}</strong> — {{ item.ville }} ({{ item.faces }})</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    {% if demande.message %}
+        <h4>Votre message</h4>
+        <p style="background: #f9fafb; padding: 12px; border-left: 3px solid #f59e0b; white-space: pre-line;">{{ demande.message }}</p>
+    {% endif %}
+
+    <p style="margin-top: 24px; color: #6b7280; font-size: 13px;">
+        L'équipe commerciale GLOBAL OUTDOOR — <a href="https://go.globaloutdoor.ci">go.globaloutdoor.ci</a>
+    </p>
+</body>
+</html>

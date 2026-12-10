@@ -56,9 +56,13 @@ security:
     # Access control to secure routes
     access_control:
         - { path: ^/api/(login_check|auth/login_check), roles: PUBLIC_ACCESS }
+        - { path: ^/api/compte/(inscription|user/creation|mot-de-passe), roles: PUBLIC_ACCESS }
+        - { path: ^/api/demande-devis/create, roles: PUBLIC_ACCESS }
+        - { path: ^/api/contact/create, roles: PUBLIC_ACCESS }
+        - { path: ^/api/panneau, roles: PUBLIC_ACCESS }
+        - { path: ^/api/partenaire, roles: PUBLIC_ACCESS }
         - { path: ^/api/doc, roles: PUBLIC_ACCESS }
         - { path: ^/api, roles: PUBLIC_ACCESS }
-        - { path: ^/api/partenaire, roles: PUBLIC_ACCESS }
 
 # Configuration pour les tests (hashing faible coût)
 when@test:

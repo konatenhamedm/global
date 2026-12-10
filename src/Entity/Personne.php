@@ -33,7 +33,7 @@ class Personne
     #[Group(["group1","group_commande"])]
     private ?int $id = null;
 
-    #[ORM\Column(length: 255)]
+    #[ORM\Column(length: 255, nullable: true)]
     #[Group(["group1","group_commande"])]
     private ?string $contact = null;
 
@@ -56,7 +56,7 @@ class Personne
         return $this->contact;
     }
 
-    public function setContact(string $contact): static
+    public function setContact(?string $contact): static
     {
         $this->contact = $contact;
 

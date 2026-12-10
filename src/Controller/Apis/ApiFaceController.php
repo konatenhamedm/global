@@ -21,6 +21,7 @@ use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 #[Route('/api/face')]
 class ApiFaceController extends ApiInterface
 {
+    #[Route('', methods: ['GET'])]
     #[Route('/', methods: ['GET'])]
     #[OA\Get(
         summary: "Lister toutes les faces",
@@ -169,6 +170,7 @@ class ApiFaceController extends ApiInterface
                         new OA\Property(property: "code", type: "string", description: "Code unique de la face", example: "FACE-001"),
                         new OA\Property(property: "panneauId", type: "integer", description: "ID du panneau auquel rattacher cette face", example: 5),
                         new OA\Property(property: "prix", type: "number", description: "Prix de la face en FCFA", example: 1500000),
+                        new OA\Property(property: "legende", type: "string", nullable: true, description: "Légende de la face (ex. Face A : arrivée du pont FHB)", example: "Face A : arrivée du pont FHB"),
                         new OA\Property(property: "userUpdate", type: "integer", description: "ID de l'utilisateur qui crée", example: 1),
                         new OA\Property(property: "imagePrincipale", type: "string", format: "binary", description: "Photo principale de la face"),
                         new OA\Property(property: "imageSecondaire1", type: "string", format: "binary", description: "Photo secondaire 1 (optionnel)"),
@@ -216,14 +218,22 @@ class ApiFaceController extends ApiInterface
     #[OA\Tag(name: 'face')]
     public function create(Request $request, PanneauRepository $panneauRepository, FaceRepository $faceRepository): Response
     {
+        $json = json_decode($request->getContent(), true);
+        $param = static fn (string $key, mixed $default = null): mixed => (is_array($json) && array_key_exists($key, $json))
+            ? $json[$key]
+            : $request->get($key, $default);
+
         $names = 'document_' . '01';
         $filePrefix  = str_slug($names);
         $filePath = $this->getUploadDir(self::UPLOAD_PATH, true);
 
         $face = new Face();
-        $face->setNumFace($request->get('numFace'));
-        $face->setCode($request->get("code"));
-        $face->setPanneau($panneauRepository->find($request->get('panneauId')));
+        $face->setNumFace((string) $param('numFace'));
+        $face->setCode((string) $param('code'));
+        $panneauId = $param('panneauId') ?? $param('panneau');
+        if ($panneauId) {
+            $face->setPanneau($panneauRepository->find($panneauId));
+        }
 
         $image1 = $request->files->get('imagePrincipale');
         $image2 = $request->files->get('imageSecondaire1');
@@ -255,18 +265,21 @@ class ApiFaceController extends ApiInterface
             }
         }
 
-        $face->setPrix($request->get('prix'));
-        $face->setCreatedBy($this->userRepository->find($request->get('userUpdate')));
-        $face->setUpdatedBy($this->userRepository->find($request->get('userUpdate')));
-        $face->setCreatedAtValue(new DateTime());
-        $face->setUpdatedAt(new DateTime());
+        $face->setPrix((string) $param('prix'));
+        $face->setLegende($param('legende') !== null ? (string) $param('legende') : null);
+
+        $actor = $param('userUpdate') ? $this->userRepository->find($param('userUpdate')) : null;
+        $face->setCreatedBy($actor);
+        $face->setUpdatedBy($actor);
+        $face->setCreatedAtValue();
+        $face->setUpdatedAt();
 
         $errorResponse = $this->errorResponse($face);
         if ($errorResponse !== null) {
             return $errorResponse;
-        } else {
-            $faceRepository->add($face, true);
         }
+
+        $faceRepository->add($face, true);
 
         return $this->responseData($face, 'group1', ['Content-Type' => 'application/json']);
     }
@@ -286,6 +299,7 @@ class ApiFaceController extends ApiInterface
                         new OA\Property(property: "code", type: "string", example: "FACE-001"),
                         new OA\Property(property: "panneauId", type: "integer", description: "ID du panneau parent", example: 5),
                         new OA\Property(property: "prix", type: "number", description: "Nouveau prix de la face", example: 1800000),
+                        new OA\Property(property: "legende", type: "string", nullable: true, description: "Légende de la face", example: "Face A : arrivée du pont FHB"),
                         new OA\Property(property: "userUpdate", type: "integer", description: "ID de l'utilisateur qui modifie", example: 1),
                         new OA\Property(property: "imagePrincipale", type: "string", format: "binary", description: "Nouvelle image principale (optionnel)"),
                         new OA\Property(property: "imageSecondaire1", type: "string", format: "binary", description: "Nouvelle image secondaire 1 (optionnel)"),
@@ -339,19 +353,35 @@ class ApiFaceController extends ApiInterface
         )
     )]
     #[OA\Tag(name: 'face')]
-    public function update(Request $request, Face $face, FaceRepository $faceRepository): Response
+    public function update(Request $request, ?Face $face, FaceRepository $faceRepository, PanneauRepository $panneauRepository): Response
     {
         try {
-            $data = json_decode($request->getContent());
-            if ($face != null) {
+            $json = json_decode($request->getContent(), true);
+            $hasParam = static fn (string $key): bool => (is_array($json) && array_key_exists($key, $json))
+                || $request->request->has($key)
+                || $request->query->has($key);
+            $param = static fn (string $key, mixed $default = null): mixed => (is_array($json) && array_key_exists($key, $json))
+                ? $json[$key]
+                : $request->get($key, $default);
 
+            if ($face !== null) {
                 $names = 'document_' . '01';
                 $filePrefix  = str_slug($names);
                 $filePath = $this->getUploadDir(self::UPLOAD_PATH, true);
 
-                $face->setNumFace($request->get('numFace'));
-                $face->setCode($request->get("code"));
-                $face->setPanneau($request->get('panneau'));
+                if ($hasParam('numFace') && $param('numFace') !== null) {
+                    $face->setNumFace((string) $param('numFace'));
+                }
+                if ($hasParam('code') && $param('code') !== null) {
+                    $face->setCode((string) $param('code'));
+                }
+                $panneauId = $param('panneauId') ?? $param('panneau');
+                if ($panneauId) {
+                    $panneau = $panneauRepository->find($panneauId);
+                    if ($panneau !== null) {
+                        $face->setPanneau($panneau);
+                    }
+                }
 
                 $image1 = $request->files->get('imagePrincipale');
                 $image2 = $request->files->get('imageSecondaire1');
@@ -383,26 +413,37 @@ class ApiFaceController extends ApiInterface
                     }
                 }
 
-                $face->setPrix($request->get('prix'));
-                $face->setUpdatedBy($this->userRepository->find($request->get('userUpdate')));
-                $face->setUpdatedAt(new \DateTime());
+                if ($hasParam('prix') && $param('prix') !== null) {
+                    $face->setPrix((string) $param('prix'));
+                }
+                if ($hasParam('legende')) {
+                    $face->setLegende($param('legende') !== null ? (string) $param('legende') : null);
+                }
+                if ($hasParam('etat') && $param('etat') !== null) {
+                    $face->setEtat((string) $param('etat'));
+                }
+
+                $actor = $param('userUpdate') ? $this->userRepository->find($param('userUpdate')) : null;
+                if ($actor !== null) {
+                    $face->setUpdatedBy($actor);
+                }
+                $face->setUpdatedAt();
 
                 $errorResponse = $this->errorResponse($face);
-
                 if ($errorResponse !== null) {
                     return $errorResponse;
-                } else {
-                    $faceRepository->add($face, true);
                 }
+
+                $faceRepository->add($face, true);
 
                 $response = $this->responseData($face, 'group1', ['Content-Type' => 'application/json']);
             } else {
-                $this->setMessage("Cette ressource est inexsitante");
+                $this->setMessage("Cette ressource est inexistante");
                 $this->setStatusCode(300);
                 $response = $this->response('[]');
             }
         } catch (\Exception $exception) {
-            $this->setMessage("");
+            $this->setMessage($exception->getMessage());
             $response = $this->response('[]');
         }
         return $response;

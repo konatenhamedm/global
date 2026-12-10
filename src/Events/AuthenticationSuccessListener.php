@@ -3,59 +3,51 @@
 
 namespace App\Events;
 
-use App\Controller\ApiInterface;
-use App\Entity\Prestataire;
+use App\Entity\Admin;
+use App\Entity\Client;
 use App\Entity\User;
-use App\Entity\UserFront;
-use App\Entity\Utilisateur;
-use App\Entity\UtilisateurSimple;
-use App\Repository\ProfessionnelRepository;
-use App\Repository\UserFrontRepository;
 use App\Repository\UserRepository;
-use App\Repository\UtilisateurRepository;
-use DateTime;
-use Lexik\Bundle\JWTAuthenticationBundle\Event\AuthenticationFailureEvent;
 use Lexik\Bundle\JWTAuthenticationBundle\Event\AuthenticationSuccessEvent;
-use Symfony\Component\Security\Core\User\UserInterface;
-
 
 class AuthenticationSuccessListener
 {
-    private $userRepository;
-    private $professionnelRepo;
+    private UserRepository $userRepository;
+
     public function __construct(UserRepository $userRepository)
     {
         $this->userRepository = $userRepository;
     }
 
-    /**
-     * @param AuthenticationSuccessEvent $event
-     */
-    public function onAuthenticationSuccessResponse(AuthenticationSuccessEvent $event)
+    public function onAuthenticationSuccessResponse(AuthenticationSuccessEvent $event): void
     {
         $data = $event->getData();
         $user = $event->getUser();
 
         if ($user instanceof User) {
+            $userData = $this->userRepository->find($user->getId()) ?? $user;
+            $personne = $userData->getPersonne();
+            $isAdmin = $userData->getTypeUser() === 'ADMIN'
+                || in_array('ROLE_ADMIN', $userData->getRoles(), true)
+                || $personne instanceof Admin;
 
+            $username = $user->getEmail();
+            if (!$isAdmin && $personne instanceof Client) {
+                $fullName = trim(((string) $personne->getNom()) . ' ' . ((string) $personne->getPrenoms()));
+                $username = $fullName !== '' ? $fullName : ($personne->getDenomination() ?: $user->getEmail());
+            }
 
-            $userData = $this->userRepository->find($user->getId());
+            $fonction = null;
+            if ($isAdmin && $personne instanceof Admin) {
+                $fonction = $personne->getFonction()?->getLibelle();
+            }
 
-
-            $data['data'] =   [
+            $data['data'] = [
                 'id' => $user->getId(),
                 'email' => $user->getEmail(),
-                'username' => (
-                    $userData->getTypeUser() == "ADMIN"
-                    ? $user->getEmail()
-                    : ($userData->getPersonne() ? $userData->getPersonne()->getNom() . ' ' . $userData->getPersonne()->getPrenoms() : null)
-                ),
-
-                'fonction' => $userData->getTypeUser() == "ADMIN" ? $userData->getPersonne()->getFonction()->getLibelle()  : null,
-                'client' => $userData->getTypeUser() == "ADMIN" ? null : ($userData->getPersonne() ? $userData->getPersonne()->getId() : null),
-                'typeUser' => $userData->getTypeUser(),
-                'typeUser' => $userData->getTypeUser() == "ADMIN" ? "ADMIN" : "CLIENT",
-
+                'username' => $username,
+                'fonction' => $fonction,
+                'client' => $isAdmin ? null : ($personne ? $personne->getId() : null),
+                'typeUser' => $isAdmin ? 'ADMIN' : 'CLIENT',
             ];
 
             $event->setData($data);
