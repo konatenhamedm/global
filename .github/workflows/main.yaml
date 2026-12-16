@@ -86,14 +86,16 @@ jobs:
           REMOTE
 
       - name: Upload code
+        timeout-minutes: 10
         run: |
-          sshpass -e rsync -az --delete -e "ssh $SSH_OPTS" \
+          sshpass -e rsync -az --delete --timeout=120 -e "ssh $SSH_OPTS" \
             --exclude .git --exclude .github --exclude '.env.local' --exclude '.env.*.local' \
             --exclude var --exclude vendor --exclude config/jwt --exclude public/uploads --exclude public/media --exclude node_modules \
             --exclude backoffice --exclude tests --exclude compose.yaml --exclude compose.override.yaml --exclude '*.code-workspace' \
             ./ $TARGET:$BACK_DIR/
 
       - name: Install, migrate and clear cache
+        timeout-minutes: 15
         run: |
           sshpass -e ssh $SSH_OPTS $TARGET "bash -s" -- "$BACK_DIR" <<'REMOTE'
           set -e
