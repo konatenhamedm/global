@@ -5,7 +5,9 @@ name: CD
 # Secrets GitHub requis : APP_HOST  APP_USER  APP_PASS   (accès SSH au serveur)
 # Variable optionnelle  : BACK_DIR (défaut : /var/www/back.globaloutdoor.ci/web)
 #
-# Le .env de production, var/ et public/uploads restent sur le serveur : ils ne sont jamais écrasés.
+# Le .env du dépôt (valeurs par défaut) est envoyé ; la config de production vit dans .env.local sur le serveur
+# (APP_ENV=prod, APP_SECRET, DATABASE_URL, JWT_PASSPHRASE…) et n'est jamais écrasée.
+# var/, vendor/, config/jwt et public/uploads restent aussi sur le serveur.
 
 on:
   push:
@@ -68,7 +70,7 @@ jobs:
       - name: Upload code
         run: |
           sshpass -e rsync -az --delete -e "ssh $SSH_OPTS" \
-            --exclude .git --exclude .github --exclude '.env' --exclude '.env.local' --exclude '.env.*.local' \
+            --exclude .git --exclude .github --exclude '.env.local' --exclude '.env.*.local' \
             --exclude var --exclude vendor --exclude config/jwt --exclude public/uploads --exclude public/media --exclude node_modules \
             --exclude backoffice --exclude tests --exclude compose.yaml --exclude compose.override.yaml --exclude '*.code-workspace' \
             ./ $TARGET:$BACK_DIR/
@@ -80,6 +82,10 @@ jobs:
           cd "$1"
           export APP_ENV=prod COMPOSER_ALLOW_SUPERUSER=1
           mkdir -p var
+          if [ ! -f .env.local ]; then
+            echo "❌ .env.local absent dans $1 : créez-le sur le serveur (APP_ENV=prod, APP_SECRET, DATABASE_URL, JWT_PASSPHRASE) puis relancez."; exit 1
+          fi
+          [ -f config/jwt/private.pem ] || echo "⚠️ config/jwt/private.pem absent : lancer 'php bin/console lexik:jwt:generate-keypair' sur le serveur."
           composer install --no-dev --optimize-autoloader --no-interaction
           php bin/console assets:install public --no-interaction || true
           php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
