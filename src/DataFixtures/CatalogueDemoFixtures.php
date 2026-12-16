@@ -42,46 +42,28 @@ final class CatalogueDemoFixtures extends Fixture implements DependentFixtureInt
 {
     public function getDependencies(): array
     {
-        return [GestionDemoFixtures::class];
+        return [GestionDemoFixtures::class, ReferentielFixtures::class];
     }
 
-    /** @template T of object @param class-string<T> $classe @param list<array<string,mixed>> $lignes @return list<T> */
-    private function referentiel(ObjectManager $m, string $classe, array $lignes): array
+    /** Lignes du référentiel retrouvées par code, dans l'ordre demandé (les index servent à répartir les panneaux). @return list<object> */
+    private function trouver(ObjectManager $m, string $classe, string $champ, array $valeurs): array
     {
-        $out = [];
-        foreach ($lignes as $l) {
-            $o = new $classe();
-            foreach ($l as $champ => $v) {
-                $o->{'set'.ucfirst($champ)}($v);
-            }
-            $m->persist($o);
-            $out[] = $o;
-        }
-
-        return $out;
+        return array_map(fn ($v) => $m->getRepository($classe)->findOneBy([$champ => $v]) ?? throw new \LogicException(sprintf('Référentiel manquant : %s « %s ».', $classe, $v)), $valeurs);
     }
 
     public function load(ObjectManager $m): void
     {
         $admin = $m->getRepository(User::class)->findOneBy(['email' => UserFixtures::COMPTES['direction']['email']]);
 
-        $types = $this->referentiel($m, Type::class, [['libelle' => 'Panneau grand format', 'code' => 'PGF'], ['libelle' => 'Panneau 4x3', 'code' => 'P43'], ['libelle' => 'Mobilier urbain', 'code' => 'MUR'], ['libelle' => 'Affichage aéroportuaire', 'code' => 'AER']]);
-        $sousTypes = $this->referentiel($m, SousType::class, [['libelle' => 'Mono-face', 'code' => 'MONO'], ['libelle' => 'Double face', 'code' => 'DBL'], ['libelle' => 'Trivision', 'code' => 'TRI'], ['libelle' => 'Abribus', 'code' => 'ABR']]);
-        $localites = $this->referentiel($m, Localite::class, [['libelle' => 'Centre-ville'], ['libelle' => 'Zone résidentielle'], ['libelle' => 'Zone industrielle'], ['libelle' => 'Axe routier majeur'], ['libelle' => 'Entrée de ville'], ['libelle' => 'Aéroport']]);
-        $this->referentiel($m, Taxe::class, [['libelle' => 'TVA', 'pourcent' => '18'], ['libelle' => 'TSP (taxe spéciale publicité)', 'pourcent' => '3'], ['libelle' => 'Taxe municipale', 'pourcent' => '2']]);
-        $orient = $this->referentiel($m, Orientation::class, [['libelle' => 'Nord', 'code' => 'N'], ['libelle' => 'Sud', 'code' => 'S'], ['libelle' => 'Est', 'code' => 'E'], ['libelle' => 'Ouest', 'code' => 'O']]);
-        $substrats = $this->referentiel($m, Substrat::class, [['libelle' => 'Bâche 510 g', 'code' => 'B510'], ['libelle' => 'Bâche microperforée', 'code' => 'BMP'], ['libelle' => 'Papier affiche 4 x 3', 'code' => 'PAP']]);
-        $superficies = $this->referentiel($m, Superficie::class, [['libelle' => 'Moins de 5 m²', 'code' => 'S1'], ['libelle' => '5 à 12 m²', 'code' => 'S2'], ['libelle' => 'Plus de 12 m²', 'code' => 'S3']]);
-        $specs = $this->referentiel($m, Specification::class, [['libelle' => 'Éclairage LED', 'code' => 'LED'], ['libelle' => 'Structure haubanée', 'code' => 'HAU'], ['libelle' => 'Emplacement premium', 'code' => 'PRE'], ['libelle' => 'Visible des deux sens', 'code' => 'DBS']]);
-        $zones = $this->referentiel($m, Zone::class, [
-            ['libelle' => 'Abidjan', 'code' => 'ABJ', 'zoom' => '11', 'centreLat' => '5.3600', 'centreLng' => '-4.0083'], ['libelle' => 'Centre', 'code' => 'CTR', 'zoom' => '8', 'centreLat' => '7.6906', 'centreLng' => '-5.0300'],
-            ['libelle' => 'Nord', 'code' => 'NRD', 'zoom' => '8', 'centreLat' => '9.4580', 'centreLng' => '-5.6296'], ['libelle' => 'Ouest', 'code' => 'OUE', 'zoom' => '8', 'centreLat' => '7.4125', 'centreLng' => '-7.5538'],
-            ['libelle' => 'Sud-Ouest', 'code' => 'SOU', 'zoom' => '8', 'centreLat' => '4.7485', 'centreLng' => '-6.6363'], ['libelle' => 'Est', 'code' => 'EST', 'zoom' => '8', 'centreLat' => '6.7297', 'centreLng' => '-3.4964'],
-        ]);
-        $typesClient = $this->referentiel($m, TypeClient::class, [['code' => 'ENT', 'libelle' => 'Entreprise'], ['code' => 'AGE', 'libelle' => 'Agence de communication'], ['code' => 'INS', 'libelle' => 'Institution publique'], ['code' => 'PAR', 'libelle' => 'Particulier']]);
-        $this->referentiel($m, Civilite::class, [['code' => 'Mme', 'libelle' => 'Madame'], ['code' => 'Mlle', 'libelle' => 'Mademoiselle']]);
-        $this->referentiel($m, Fonction::class, [['libelle' => 'Directeur marketing', 'code' => 'DM'], ['libelle' => 'Responsable communication', 'code' => 'RC'], ['libelle' => 'Directeur général', 'code' => 'DG'], ['libelle' => 'Chargé de campagne', 'code' => 'CC']]);
-        $this->referentiel($m, Genre::class, [['code' => 'F', 'libelle' => 'Féminin']]);
+        $types = $this->trouver($m, Type::class, 'code', ['PGF', 'P43', 'MUR', 'AER']);
+        $sousTypes = $this->trouver($m, SousType::class, 'code', ['MONO', 'DBL', 'TRI', 'ABR']);
+        $localites = $this->trouver($m, Localite::class, 'libelle', ['Centre-ville', 'Zone résidentielle', 'Zone industrielle', 'Axe routier majeur', 'Entrée de ville', 'Aéroport']);
+        $orient = $this->trouver($m, Orientation::class, 'code', ['N', 'S', 'E', 'O']);
+        $substrats = $this->trouver($m, Substrat::class, 'code', ['B510', 'BMP', 'PAP']);
+        $superficies = $this->trouver($m, Superficie::class, 'code', ['S1', 'S2', 'S3']);
+        $specs = $this->trouver($m, Specification::class, 'code', ['LED', 'HAU', 'PRE', 'DBS']);
+        $zones = $this->trouver($m, Zone::class, 'code', ['ABJ', 'CTR', 'NRD', 'OUE', 'SOU', 'EST']);
+        $typesClient = $this->trouver($m, TypeClient::class, 'code', ['ENT', 'AGE', 'INS', 'PAR']);
         $m->flush();
 
         // Caractéristiques des panneaux du parc

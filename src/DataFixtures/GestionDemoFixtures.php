@@ -50,7 +50,7 @@ final class GestionDemoFixtures extends Fixture implements DependentFixtureInter
 
     public function getDependencies(): array
     {
-        return [UserFixtures::class];
+        return [UserFixtures::class, ReferentielFixtures::class];
     }
 
     public function load(ObjectManager $manager): void
@@ -63,29 +63,14 @@ final class GestionDemoFixtures extends Fixture implements DependentFixtureInter
             new Utilisateur(0, UserFixtures::COMPTES['direction']['email'], 'Claire KOUAME', ['ROLE_DIRECTION']),
         ];
 
-        // ── Paramétrage : pays, villes, réseaux ─────────────────────────────────────────────────────────────────────
-        $ci = $this->geographie->creerPays('CI', "Côte d'Ivoire");
-        $this->geographie->creerPays('BF', 'Burkina Faso');
-        $this->geographie->creerPays('SN', 'Sénégal');
-        foreach (['Abidjan', 'Bouaké', 'Korhogo', 'San Pedro', 'Yamoussoukro', 'Daloa', 'Man', 'Adzopé', 'Gagnoa', 'Abengourou', 'Odienné', 'Bondoukou', 'Divo', 'Soubré', 'Séguéla', 'Ferkessédougou', 'Dimbokro', 'Bouaflé'] as $v) {
-            $this->geographie->creerVille((int) $ci->id(), $v);
-        }
-        $this->reseaux->creer('GRAND_FORMAT', 'Grands formats (Abidjan)', 'Panneaux 12 à 18 m² sur les grands axes du district d\'Abidjan.', $ci->id(), 1, true);
-        $this->reseaux->creer('4X3', '4x3 (intérieur du pays)', 'Faces 4 x 3 m dans les villes de l\'intérieur.', $ci->id(), 2, true);
-        $this->reseaux->creer('AEROPORT', 'Aéroports (Bouaké, Korhogo, San Pedro)', 'Faces en halls d\'arrivée et d\'embarquement.', $ci->id(), 3, true);
-        $this->reseaux->creer('MOBILIER_URBAIN', 'Mobilier urbain (abribus)', 'Abribus et colonnes d\'Abidjan.', $ci->id(), 4, true);
-        $this->reseaux->creer('DIGITAL', 'Écrans digitaux (à venir)', 'Réseau en préparation.', $ci->id(), 5, false);
-
-        $grand = (new Taille())->setDimension('12 m² (4 x 3)')->setCode('TAI-12');
-        $large = (new Taille())->setDimension('18 m² (6 x 3)')->setCode('TAI-18');
-        $petit = (new Taille())->setDimension('4 x 3 m')->setCode('TAI-43');
-        $abri = (new Taille())->setDimension('Abribus 1,2 x 1,8 m')->setCode('TAI-AB');
-        $eclaire = (new Illumination())->setLibelle('Rétro-éclairé')->setCode('ILL-01');
-        $non = (new Illumination())->setLibelle('Non éclairé')->setCode('ILL-02');
-        foreach ([$grand, $large, $petit, $abri, $eclaire, $non] as $e) {
-            $manager->persist($e);
-        }
-        $manager->flush();
+        // Paramétrage (pays, villes, réseaux, tailles, éclairages…) : fourni par ReferentielFixtures
+        $taille = fn (string $code) => $manager->getRepository(Taille::class)->findOneBy(['code' => $code]);
+        $grand = $taille('TAI-12');
+        $large = $taille('TAI-18');
+        $petit = $taille('TAI-43');
+        $abri = $taille('TAI-AB');
+        $eclaire = $manager->getRepository(Illumination::class)->findOneBy(['code' => 'ILL-01']);
+        $non = $manager->getRepository(Illumination::class)->findOneBy(['code' => 'ILL-02']);
 
         // ── Parc : [code, commune, localisation, réseau, taille, éclairage, tarif, surface, loyer proprio, ODP, TM/m², électricité, foncier]
         $parc = [
@@ -133,9 +118,14 @@ final class GestionDemoFixtures extends Fixture implements DependentFixtureInter
                 'reference' => $code, 'commune' => $commune, 'localisation' => $lieu, 'tailleId' => $taille->getId(), 'illuminationId' => $eclairage->getId(),
                 'surfaceM2' => (float) $surface, 'tarifMensuelHt' => $tarif, 'gpsLat' => $this->gps($commune, $lieu)[0], 'gpsLong' => $this->gps($commune, $lieu)[1],
             ], ['loyerLandlord' => $loyer, 'taxeOdp' => $odp, 'tmParM2' => (float) $tm, 'electricite' => $elec, 'taxeFonciere' => $foncier]);
-            $nom = PhotoPanneauDemo::generer($tmp, $code, $commune, $lieu, $reseau);
-            ($this->photoPanneau)($id, $tmp.'/'.$nom, $nom);
-            unlink($tmp.'/'.$nom);
+            $reelle = glob(dirname(__DIR__, 2).'/fixtures/photos/'.$code.'.{jpg,jpeg,png,webp,JPG,JPEG,PNG,WEBP}', GLOB_BRACE)[0] ?? null;
+            if ($reelle) { // vraie photo fournie dans fixtures/photos/
+                ($this->photoPanneau)($id, $reelle, basename($reelle));
+            } else {
+                $nom = PhotoPanneauDemo::generer($tmp, $code, $commune, $lieu, $reseau);
+                ($this->photoPanneau)($id, $tmp.'/'.$nom, $nom);
+                unlink($tmp.'/'.$nom);
+            }
             $panneau[$code] = ['id' => $id, 'tarif' => $tarif, 'reseau' => $reseau];
         }
 

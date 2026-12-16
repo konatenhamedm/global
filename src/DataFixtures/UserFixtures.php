@@ -38,7 +38,7 @@ final class UserFixtures extends Fixture implements DependentFixtureInterface
 
     public function getDependencies(): array
     {
-        return [CiviliteFixtures::class, FonctionFixtures::class, GenreFixtures::class];
+        return [ReferentielFixtures::class];
     }
 
     public function load(ObjectManager $manager): void
@@ -46,9 +46,9 @@ final class UserFixtures extends Fixture implements DependentFixtureInterface
         foreach (self::COMPTES as $cle => $c) {
             $personne = (new Admin())->setNom($c['nom'])->setPrenoms($c['prenoms']);
             $personne->setContact('0700000000');
-            $personne->setCivilite($this->getReference(CiviliteFixtures::DEFAULT_CIVILITE_REFERENCE, Civilite::class));
-            $personne->setFonction($this->getReference(FonctionFixtures::DEFAULT_FONCTION_REFERENCE, Fonction::class));
-            $personne->setGenre($this->getReference(GenreFixtures::DEFAULT_GENRE_REFERENCE, Genre::class));
+            $personne->setCivilite($this->getReference(ReferentielFixtures::REF_CIVILITE, Civilite::class));
+            $personne->setFonction($this->getReference(ReferentielFixtures::REF_FONCTION, Fonction::class));
+            $personne->setGenre($this->getReference(ReferentielFixtures::REF_GENRE, Genre::class));
             $personne->setCreatedAtValue(new \DateTime());
             $personne->setUpdatedAt(new \DateTime());
             $manager->persist($personne);
