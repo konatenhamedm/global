@@ -30,6 +30,7 @@ jobs:
           extensions: intl, pdo_sqlite, pdo_pgsql, gd, zip, mbstring, xml, dom, simplexml, xmlwriter
           tools: composer
       - run: composer install --no-interaction --prefer-dist
+      - run: php bin/console lexik:jwt:generate-keypair --skip-if-exists --no-interaction
       - run: php bin/console lint:container
       - run: vendor/bin/phpunit
 
@@ -68,7 +69,7 @@ jobs:
         run: |
           sshpass -e rsync -az --delete -e "ssh $SSH_OPTS" \
             --exclude .git --exclude .github --exclude '.env' --exclude '.env.local' --exclude '.env.*.local' \
-            --exclude var --exclude vendor --exclude public/uploads --exclude public/media --exclude node_modules \
+            --exclude var --exclude vendor --exclude config/jwt --exclude public/uploads --exclude public/media --exclude node_modules \
             --exclude backoffice --exclude tests --exclude compose.yaml --exclude compose.override.yaml --exclude '*.code-workspace' \
             ./ $TARGET:$BACK_DIR/
 
