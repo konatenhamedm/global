@@ -11,6 +11,7 @@ import { uploadUrl } from '@/lib/media'
 import { useAuth } from '@/lib/auth'
 import { Badge, StatusBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { BoutonsPhoto } from '../../components/ui/ChoixPhoto'
 import { Card } from '../../components/ui/Card'
 import { DataTable, Pagination, type Column } from '../../components/ui/DataTable'
 import { Input, Select } from '../../components/ui/Field'
@@ -198,8 +199,7 @@ function PanneauDetail({ p, onClose, onFiche }: { p: Panneau; onClose: () => voi
   return (
     <Modal open onClose={onClose} size="3xl" title={p.reference} description={[p.commune, p.localisation].filter(Boolean).join(' — ')}
       footer={<>{hasRole('ROLE_OPERATION') && <>
-        <input ref={fichier} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => { const f = e.target.files?.[0]; if (f) envoyer.mutate(f); e.target.value = '' }} />
-        <Button variant="secondary" icon={<Camera className="size-4" />} loading={envoyer.isPending} onClick={() => fichier.current?.click()}>{liste.length ? 'Remplacer la photo' : 'Ajouter une photo'}</Button></>}
+        <BoutonsPhoto onFile={f => envoyer.mutate(f)} loading={envoyer.isPending} size="md" labelPrendre={liste.length ? 'Reprendre la photo' : 'Prendre une photo'} labelImporter={liste.length ? 'Remplacer la photo' : 'Ajouter une photo'} className="contents" /></>}
         {onFiche && <Button icon={<Settings2 className="size-4" />} onClick={onFiche}>Modifier / coûts</Button>}</>}>
       <div className="grid gap-5 md:grid-cols-[1.4fr_1fr]">
         <div>

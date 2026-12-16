@@ -7,6 +7,7 @@ import type { Impression, TypePhoto } from '@/lib/types'
 import { useAuth } from '@/lib/auth'
 import { StatusBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { BoutonsPhoto } from '../../components/ui/ChoixPhoto'
 import { Input } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { Tabs } from '../../components/ui/Tabs'
@@ -31,7 +32,7 @@ export function ImpressionDetail({ id, onClose }: { id: number; onClose: () => v
     mutationFn: ({ type, file }: { type: TypePhoto; file: File }) => { const fd = new FormData(); fd.append('type', type); fd.append('fichier', file); return api.post(`/gestion/impressions/${id}/photos`, fd) },
     onSuccess: () => { toast.success('Photo enregistrée.'); refresh() }, onError: toast.error,
   })
-  const input = useRef<HTMLInputElement>(null), cible = useRef<TypePhoto>('PRES')
+  const cible = useRef<TypePhoto>('PRES')
   const ops = hasRole('ROLE_OPERATION'), com = hasRole('ROLE_COMMERCIAL')
 
   return (
@@ -69,7 +70,6 @@ export function ImpressionDetail({ id, onClose }: { id: number; onClose: () => v
 
           {onglet === 'photos' && <div>
             <h3 className="mb-2 text-sm font-bold">Photos de contrôle <span className="font-normal text-muted">({c.nbPhotos}/3 — de près, à mi-chemin, de loin)</span></h3>
-            <input ref={input} type="file" accept="image/*" hidden onChange={e => { const f = e.target.files?.[0]; if (f) upload.mutate({ type: cible.current, file: f }); e.target.value = '' }} />
             <div className="grid gap-3 sm:grid-cols-3">
               {(Object.keys(PHOTOS) as TypePhoto[]).map(t => {
                 const p = c.photos?.find(x => x.type === t)
@@ -77,7 +77,7 @@ export function ImpressionDetail({ id, onClose }: { id: number; onClose: () => v
                   <div key={t} className="overflow-hidden rounded-xl border border-line">
                     <div className="flex aspect-[4/3] items-center justify-center bg-surface-2">{p ? <ProtectedImg path={`/gestion/impressions/${id}/photos/${p.id}`} className="size-full object-cover" /> : <Camera className="size-8 text-muted" />}</div>
                     <div className="flex items-center justify-between p-2"><span className="text-xs font-semibold">{PHOTOS[t]}</span>
-                      {ops && <Button size="sm" variant="secondary" loading={upload.isPending && cible.current === t} onClick={() => { cible.current = t; input.current?.click() }}>{p ? 'Remplacer' : 'Ajouter'}</Button>}</div>
+                      {ops && <span onClickCapture={() => { cible.current = t }}><BoutonsPhoto onFile={file => upload.mutate({ type: t, file })} loading={upload.isPending && cible.current === t} labelPrendre={p ? 'Reprendre' : 'Photo'} labelImporter={p ? 'Remplacer' : 'Importer'} /></span>}</div>
                   </div>)
               })}
             </div>

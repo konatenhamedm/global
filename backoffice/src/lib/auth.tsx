@@ -30,10 +30,11 @@ export const session = {
     ready = true; emit()
     return user
   },
-  logout() { tokens.clear(); user = null; emit() },
+  /** Déconnexion : jetons effacés et caches hors-ligne vidés (données privées stockées sur l'appareil). */
+  logout() { tokens.clear(); user = null; emit(); if ('caches' in window) void caches.keys().then(ks => ks.forEach(k => { if (k.startsWith('go-')) void caches.delete(k) })) },
 }
 
-onSessionExpired.handler = () => { user = null; emit(); if (!location.pathname.startsWith('/login')) location.assign('/login') }
+onSessionExpired.handler = () => { user = null; emit(); if (!location.pathname.endsWith('/login')) location.assign(`${import.meta.env.BASE_URL}login`) }
 
 export const useUser = () => useSyncExternalStore(subscribe, () => user)
 /** La direction englobe tous les rôles (comme la hiérarchie côté API). */

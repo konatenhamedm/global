@@ -8,3 +8,11 @@
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule . /admin/index.html [L]
 </IfModule>
+
+# PWA : types MIME et mise à jour immédiate du service worker / de l'index
+AddType application/manifest+json .webmanifest
+<IfModule mod_headers.c>
+  <FilesMatch "^(sw\.js|index\.html|manifest\.webmanifest|registerSW\.js)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

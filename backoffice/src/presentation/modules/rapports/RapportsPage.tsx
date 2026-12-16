@@ -7,6 +7,7 @@ import type { EtatRapport, Impression, Rapport } from '@/lib/types'
 import { useAuth } from '@/lib/auth'
 import { StatusBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { BoutonsPhoto } from '../../components/ui/ChoixPhoto'
 import { Card } from '../../components/ui/Card'
 import { DataTable, Pagination, type Column } from '../../components/ui/DataTable'
 import { Input, Select, Textarea } from '../../components/ui/Field'
@@ -78,11 +79,11 @@ function RapportDetail({ id, onClose }: { id: number; onClose: () => void }) {
   const q = useQuery({ queryKey: ['rapport', id], queryFn: () => api.get<Rapport>(`/gestion/rapports-pose/${id}`) })
   const r = q.data
   const [dest, setDest] = useState(''), [note, setNote] = useState(''), [relance, setRelance] = useState(false)
-  const fichier = useRef<HTMLInputElement>(null)
+  const [preuveFichier, setPreuveFichier] = useState<File | null>(null)
   const refresh = () => { qc.invalidateQueries({ queryKey: ['rapport', id] }); qc.invalidateQueries({ queryKey: ['rapports'] }); qc.invalidateQueries({ queryKey: ['alertes'] }); qc.invalidateQueries({ queryKey: ['dashboard'] }) }
   const envoyer = useMutation({ mutationFn: () => api.post(`/gestion/rapports-pose/${id}/envoyer`, { destinataire: dest }), onSuccess: () => { toast.success('Envoi enregistré.'); refresh() }, onError: toast.error })
   const valider = useMutation({
-    mutationFn: () => { const fd = new FormData(); fd.append('note', note); const f = fichier.current?.files?.[0]; if (f) fd.append('preuve', f); return api.post(`/gestion/rapports-pose/${id}/validation`, fd) },
+    mutationFn: () => { const fd = new FormData(); fd.append('note', note); if (preuveFichier) fd.append('preuve', preuveFichier); return api.post(`/gestion/rapports-pose/${id}/validation`, fd) },
     onSuccess: () => { toast.success('Validation client enregistrée.'); refresh() }, onError: toast.error,
   })
   const ppt = useMutation({ mutationFn: () => api.download(`/gestion/rapports-pose/${id}/ppt`, undefined, `Rapport-${r?.numero}.pptx`), onError: toast.error })
@@ -101,7 +102,9 @@ function RapportDetail({ id, onClose }: { id: number; onClose: () => void }) {
           {r.etat === 'ATTENTE_VALIDATION' && hasRole('ROLE_OPERATION') && <div className="space-y-3 rounded-xl border border-line p-4">
             <h3 className="text-sm font-bold">Enregistrer la validation du client</h3>
             <Textarea label="Note / réponse du client" value={note} onChange={e => setNote(e.target.value)} />
-            <input ref={fichier} type="file" accept="image/*,application/pdf" className="block w-full text-xs" />
+            <div className="space-y-1.5"><p className="text-[13px] font-medium">Preuve de validation <span className="font-normal text-muted">(photo du bon signé, capture, PDF)</span></p>
+              <BoutonsPhoto onFile={setPreuveFichier} accepter="image/*,application/pdf" labelPrendre="Photographier la preuve" labelImporter="Importer un fichier" />
+              {preuveFichier && <p className="flex items-center gap-2 text-xs text-ok">✓ {preuveFichier.name} ({Math.round(preuveFichier.size / 1024)} Ko) <button type="button" className="text-muted underline" onClick={() => setPreuveFichier(null)}>retirer</button></p>}</div>
             <Button variant="success" loading={valider.isPending} onClick={() => valider.mutate()}>Valider</Button></div>}
           {r.etat === 'VALIDE' && <div className="rounded-xl bg-ok-soft p-3 text-sm text-ok">Validé le {fmtDate(r.valideLe)}{r.validationNote ? ` — « ${r.validationNote} »` : ''}
             {r.validationPreuve && <Button size="sm" variant="secondary" className="ml-3" onClick={() => preuve.mutate()}>Voir la preuve</Button>}</div>}

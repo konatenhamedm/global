@@ -8,6 +8,9 @@ import { routeTree } from './routeTree.gen'
 import '@fontsource-variable/geist'
 import '@fontsource-variable/geist-mono'
 import './index.css'
+import { initPwa } from './lib/pwa'
+
+initPwa()
 
 const router = createRouter({ routeTree, defaultPreload: 'intent', context: {}, basepath: import.meta.env.BASE_URL.replace(/\/$/, '') || '/' })
 declare module '@tanstack/react-router' { interface Register { router: typeof router } }
