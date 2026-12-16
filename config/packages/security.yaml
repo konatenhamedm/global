@@ -62,19 +62,37 @@ security:
 
     # Access control to secure routes
     access_control:
+        # Règles évaluées dans l'ordre : la première qui correspond s'applique. Par défaut, tout est protégé (dernière règle).
+        # ── Backoffice de gestion
         - { path: ^/api/gestion, roles: ROLE_STAFF }
-        # Données de référence : lecture publique (site), écriture réservée à la direction
-        - { path: '^/api/(taille|type|soustype|zone|localite|taxe|illumination|orientation|substrat|superficie|specification|civilite|fonction|genre|typeclient)/(create|update|delete)', roles: ROLE_DIRECTION }
+
+        # ── Public : connexion, inscription, mot de passe oublié, formulaires du site, documentation
         - { path: ^/api/(login_check|auth/login_check), roles: PUBLIC_ACCESS }
         - { path: ^/api/compte/(inscription|user/creation|mot-de-passe), roles: PUBLIC_ACCESS }
-        - { path: ^/api/demande-devis/create, roles: PUBLIC_ACCESS }
-        - { path: ^/api/contact/create, roles: PUBLIC_ACCESS }
-        - { path: ^/api/panneau, roles: PUBLIC_ACCESS }
-        - { path: ^/api/partenaire, roles: PUBLIC_ACCESS }
+        - { path: ^/api/demande-devis/create$, roles: PUBLIC_ACCESS, methods: [POST] }
+        - { path: ^/api/contact/create$, roles: PUBLIC_ACCESS, methods: [POST] }
         - { path: ^/api/doc, roles: PUBLIC_ACCESS }
-        - { path: ^/api, roles: PUBLIC_ACCESS }
 
-# Configuration pour les tests (hashing faible coût)
+        # ── Public en LECTURE seule : catalogue du site vitrine, partenaires et référentiels
+        - { path: '^/api/(panneau|face|partenaire|taille|type|soustype|zone|localite|taxe|illumination|orientation|substrat|superficie|specification|civilite|fonction|genre|typeclient)(/|$)', roles: PUBLIC_ACCESS, methods: [GET] }
+        # ... et toute écriture sur ces mêmes ressources est réservée à la direction
+        - { path: '^/api/(panneau|face|partenaire|taille|type|soustype|zone|localite|taxe|illumination|orientation|substrat|superficie|specification|civilite|fonction|genre|typeclient)(/|$)', roles: ROLE_DIRECTION }
+
+        # ── Administration
+        - { path: ^/api/admin, roles: ROLE_DIRECTION }
+        - { path: ^/api/auth/send_mail, roles: ROLE_ADMIN }
+
+        # ── Espace client : tout utilisateur connecté (client ou équipe)
+        - { path: ^/api/demande-devis/mine$, roles: IS_AUTHENTICATED_FULLY }
+
+        # ── Équipe commerciale : demandes de devis, messages de contact, liste/suppression des clients et des commandes
+        - { path: ^/api/(demande-devis|contact)(/|$), roles: ROLE_COMMERCIAL }
+        - { path: ^/api/(client|commande)/?$, methods: [GET], roles: ROLE_COMMERCIAL }
+        - { path: ^/api/(client|commande)/delete, roles: ROLE_COMMERCIAL }
+
+        # ── Tout le reste de l'API : connexion obligatoire
+        - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
+
 when@test:
     security:
         password_hashers:
