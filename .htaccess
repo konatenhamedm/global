@@ -1,0 +1,26 @@
+# La racine web du serveur est le dossier du projet (pas public/) : ce fichier n'expose QUE public/ et
+# interdit tout accès direct aux sources, à la configuration (.env…) et aux clés.
+Options -Indexes
+
+# Garde-fou : ces fichiers ne sont jamais servis, quoi qu'il arrive.
+<FilesMatch "^(\.env.*|.*\.(pem|key|lock|sh|ya?ml|dist|log|md|sql))$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # 1. Backoffice (application monopage) : /admin/... -> public/admin/index.html sauf s'il s'agit d'un fichier
+  RewriteCond %{REQUEST_URI} ^/admin(/|$)
+  RewriteCond %{DOCUMENT_ROOT}/public%{REQUEST_URI} !-f
+  RewriteRule ^ /public/admin/index.html [L]
+
+  # 2. Fichiers statiques de public/ (assets, uploads, admin/assets…)
+  RewriteCond %{REQUEST_URI} !^/public/
+  RewriteCond %{DOCUMENT_ROOT}/public%{REQUEST_URI} -f
+  RewriteRule ^(.*)$ public/$1 [L]
+
+  # 3. Tout le reste -> Symfony (API). Les chemins hors de public/ n'existent donc jamais pour le visiteur.
+  RewriteCond %{REQUEST_URI} !^/public/
+  RewriteRule ^ public/index.php [L]
+</IfModule>
