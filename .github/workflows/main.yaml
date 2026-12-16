@@ -71,13 +71,15 @@ jobs:
           npx vite build --outDir ../public/admin --emptyOutDir
 
       - name: Backup Database Before Deploy
+        timeout-minutes: 5
+        continue-on-error: true
         run: |
           sshpass -e ssh $SSH_OPTS $TARGET "bash -s" -- "$BACK_DIR" <<'REMOTE' || echo "⚠️ Backup échoué, déploiement continue..."
           cd "$1"; BACKUP_DIR="$HOME/backups/db"; mkdir -p "$BACKUP_DIR"
           URL="$(grep -h '^DATABASE_URL=' .env.local .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"')"
           F="$BACKUP_DIR/global_pre_deploy_$(date +%Y%m%d_%H%M%S).sql.gz"
           case "$URL" in
-            postgres*) pg_dump "${URL%%\?*}" | gzip > "$F" ;;
+            postgres*) timeout 120 pg_dump "${URL%%\?*}" | gzip > "$F" ;;
             mysql*) echo "MySQL : sauvegarde à configurer"; exit 1 ;;
             *) echo "Base non reconnue"; exit 1 ;;
           esac
