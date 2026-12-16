@@ -7,6 +7,7 @@ name: CD
 #
 # Le .env du dépôt (valeurs par défaut) est envoyé ; la config de production vit dans .env.local sur le serveur
 # (APP_ENV=prod, APP_SECRET, DATABASE_URL, JWT_PASSPHRASE…) et n'est jamais écrasée.
+# Le backoffice (dossier backoffice/) est compilé par le workflow et publié dans public/admin → https://back.globaloutdoor.ci/admin/
 # var/, vendor/, config/jwt et public/uploads restent aussi sur le serveur.
 
 on:
@@ -51,6 +52,23 @@ jobs:
 
       - name: Install SSHPASS
         run: sudo apt update && sudo apt install sshpass rsync -y
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backoffice/package-lock.json
+
+      - name: Build backoffice (servi sous /admin/)
+        working-directory: backoffice
+        env:
+          VITE_BASE: /admin/
+          VITE_API_URL: /api
+        run: |
+          npm ci
+          npm test
+          npx tsc -b
+          npx vite build --outDir ../public/admin --emptyOutDir
 
       - name: Backup Database Before Deploy
         run: |
