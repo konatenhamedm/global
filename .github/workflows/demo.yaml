@@ -1,0 +1,40 @@
+name: Charger les données de démonstration
+
+# Lancement MANUEL (onglet Actions → « Charger les données de démonstration » → Run workflow).
+# Ajoute (sans rien supprimer, option --append) le jeu de démonstration : réseaux, 36 panneaux avec visuels, clients, contrats, etc.
+# À utiliser une seule fois pour tester le backoffice ; les comptes de démonstration reçoivent un mot de passe ALÉATOIRE
+# (jamais affiché) : connectez-vous avec VOTRE compte direction. Déployez d'abord (push sur main) pour que le code soit à jour.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Tapez CHARGER pour confirmer (la base de production recevra des données fictives)'
+        required: true
+
+jobs:
+  demo:
+    if: ${{ inputs.confirmation == 'CHARGER' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SSHPASS: ${{ secrets.APP_PASS }}
+      BACK_DIR: ${{ vars.BACK_DIR || '/var/www/back.globaloutdoor.ci/web' }}
+      SSH_OPTS: -o StrictHostKeyChecking=no -o ConnectTimeout=60 -o ConnectionAttempts=5 -o ServerAliveInterval=15
+      TARGET: ${{ secrets.APP_USER }}@${{ secrets.APP_HOST }}
+    steps:
+      - name: Install SSHPASS
+        run: sudo apt update && sudo apt install sshpass -y
+
+      - name: Charger la démonstration
+        run: |
+          sshpass -e ssh $SSH_OPTS $TARGET "bash -s" -- "$BACK_DIR" <<'REMOTE'
+          set -e
+          cd "$1"
+          OWNER="$(pwd -P | sed -nE 's#.*/clients/(client[0-9]+)/(web[0-9]+)/.*#\2:\1#p')"
+          WEB_USER="${OWNER%%:*}"
+          PASS="$(openssl rand -hex 16)"
+          # Exécuté sous l'utilisateur PHP du site : les photos créées dans public/uploads lui appartiennent.
+          sudo -u "$WEB_USER" env APP_ENV=prod DEMO_PASSWORD="$PASS" php bin/console doctrine:fixtures:load --append --no-interaction
+          echo "✅ Données de démonstration chargées."
+          REMOTE

@@ -13,7 +13,7 @@ use Doctrine\Persistence\ObjectManager;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
- * Comptes de test du backoffice, un par rôle (mot de passe commun : voir MOT_DE_PASSE).
+ * Comptes de test du backoffice, un par rôle (mot de passe commun : MOT_DE_PASSE, ou la variable d'environnement DEMO_PASSWORD si elle est définie — cas du serveur).
  *   super admin  ROLE_ADMIN       tout, y compris l'administration technique
  *   direction    ROLE_DIRECTION   tout le backoffice (rentabilité, équipe, import…)
  *   commercial   ROLE_COMMERCIAL  contrats, propositions, proformas, ventes
@@ -54,7 +54,7 @@ final class UserFixtures extends Fixture implements DependentFixtureInterface
             $manager->persist($personne);
 
             $user = (new User())->setEmail($c['email'])->setTypeUser(User::TYPE['ADMIN'])->setRoles([$c['role']])->setPersonne($personne);
-            $user->setPassword($this->hasher->hashPassword($user, self::MOT_DE_PASSE));
+            $user->setPassword($this->hasher->hashPassword($user, getenv('DEMO_PASSWORD') ?: self::MOT_DE_PASSE));
             $manager->persist($user);
             $this->addReference(self::REFERENCE_PREFIXE.$cle, $user);
         }
