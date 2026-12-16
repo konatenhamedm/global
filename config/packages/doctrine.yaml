@@ -24,6 +24,13 @@ doctrine:
                 dir: '%kernel.project_dir%/src/Entity'
                 prefix: 'App\Entity'
                 alias: App
+            # Contexte « Gestion » : modèle de domaine pur, mapping XML dans l'infrastructure
+            Gestion:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Gestion/Infrastructure/Persistence/Mapping'
+                prefix: 'App\Gestion\Domain\Model'
+                alias: Gestion
         controller_resolver:
             auto_mapping: false
 

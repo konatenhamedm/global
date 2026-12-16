@@ -34,6 +34,18 @@ services:
             - '../src/DependencyInjection/'
             - '../src/Entity/'
             - '../src/Kernel.php'
+            # Contexte Gestion : objets du domaine et DTO, jamais des services
+            - '../src/Gestion/Domain/Model/'
+            - '../src/Gestion/Domain/Enum/'
+            - '../src/Gestion/Domain/ValueObject/'
+            - '../src/Gestion/Domain/Exception/'
+            - '../src/Gestion/Domain/Service/'
+            - '../src/Gestion/Application/**/*Commande.php'
+            - '../src/Gestion/Application/Port/PanneauInfo.php'
+            - '../src/Gestion/Application/Port/ClientInfo.php'
+            - '../src/Gestion/Application/Port/Utilisateur.php'
+            - '../src/Gestion/UI/Http/Payload.php'
+            - '../src/Gestion/UI/Http/Presenter.php'
 
     App\Events\AuthenticationSuccessListener:
         tags:
@@ -43,5 +55,40 @@ services:
         tags:
             - { name: kernel.event_listener, event: lexik_jwt_authentication.on_authentication_failure, method: onLexikJwtAuthenticationOnAuthenticationFailure }
               
+    # ───────── Contexte Gestion : ports → adaptateurs ─────────
+    App\Gestion\Domain\Repository\ContratRepository: '@App\Gestion\Infrastructure\Persistence\Repository\DoctrineContratRepository'
+    App\Gestion\Domain\Repository\CommandeImpressionRepository: '@App\Gestion\Infrastructure\Persistence\Repository\DoctrineCommandeImpressionRepository'
+    App\Gestion\Domain\Repository\RapportPoseRepository: '@App\Gestion\Infrastructure\Persistence\Repository\DoctrineRapportPoseRepository'
+    App\Gestion\Domain\Repository\ReseauRepository: '@App\Gestion\Infrastructure\Persistence\Repository\DoctrineReseauRepository'
+    App\Gestion\Domain\Repository\ParametreRepository: '@App\Gestion\Infrastructure\Persistence\Repository\DoctrineParametreRepository'
+    App\Gestion\Domain\Repository\GeographieRepository: '@App\Gestion\Infrastructure\Persistence\Repository\DoctrineGeographieRepository'
+    App\Gestion\Domain\Repository\PropositionRepository: '@App\Gestion\Infrastructure\Persistence\Repository\DoctrinePropositionRepository'
+    App\Gestion\Domain\Repository\FichePanneauRepository: '@App\Gestion\Infrastructure\Persistence\Repository\DoctrineFichePanneauRepository'
+    App\Gestion\Domain\Repository\RelanceRepository: '@App\Gestion\Infrastructure\Persistence\Repository\DoctrineRelanceRepository'
+    App\Gestion\Domain\Repository\ProformaRepository: '@App\Gestion\Infrastructure\Persistence\Repository\DoctrineProformaRepository'
+    App\Gestion\Application\Port\PanneauCatalogue: '@App\Gestion\Infrastructure\Catalogue\DbalPanneauCatalogue'
+    App\Gestion\Application\Port\ClientCatalogue: '@App\Gestion\Infrastructure\Catalogue\DbalClientCatalogue'
+    App\Gestion\Application\Port\FileStorage: '@App\Gestion\Infrastructure\Storage\LocalFileStorage'
+    App\Gestion\Application\Port\GenerateurDocuments: '@App\Gestion\Infrastructure\Document\OfficeGenerateurDocuments'
+    App\Gestion\Application\Port\EditionPanneau: '@App\Gestion\Infrastructure\Catalogue\DoctrineEditionPanneau'
+    App\Gestion\Application\Port\EditionClient: '@App\Gestion\Infrastructure\Catalogue\DoctrineEditionClient'
+    App\Gestion\Application\Port\PhotoPanneau: '@App\Gestion\Infrastructure\Catalogue\DoctrinePhotoPanneau'
+    App\Gestion\Application\Port\AnnuaireEquipe: '@App\Gestion\Infrastructure\Security\DoctrineAnnuaireEquipe'
+    App\Gestion\Application\Query\ConsultationParc: '@App\Gestion\Infrastructure\Query\DbalConsultationParc'
+    App\Gestion\Application\Query\ConsultationFinance: '@App\Gestion\Infrastructure\Query\DbalConsultationFinance'
+    App\Gestion\Application\Query\ConsultationAnalyse: '@App\Gestion\Infrastructure\Query\DbalConsultationAnalyse'
+    App\Gestion\Application\Query\ConsultationSuivi: '@App\Gestion\Infrastructure\Query\DbalConsultationSuivi'
+
+    App\Gestion\Infrastructure\Catalogue\DoctrinePhotoPanneau:
+        arguments:
+            $uploadsDir: '%upload_dir%'
+
+    App\Gestion\Infrastructure\Storage\LocalFileStorage:
+        arguments: ['%kernel.project_dir%/var/gestion']
+
+    App\Gestion\Infrastructure\Document\OfficeGenerateurDocuments:
+        arguments:
+            $uploadsDir: '%upload_dir%'
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones

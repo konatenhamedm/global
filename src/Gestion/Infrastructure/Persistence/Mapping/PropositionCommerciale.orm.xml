@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+  <entity name="App\Gestion\Domain\Model\PropositionCommerciale" table="gestion_proposition">
+    <unique-constraints><unique-constraint name="uniq_gestion_proposition_ref" columns="reference"/></unique-constraints>
+    <id name="id" type="integer"><generator strategy="AUTO"/></id>
+    <field name="reference" type="string" length="40"/>
+    <field name="clientId" type="integer" column="client_id"/>
+    <field name="clientNom" type="string" column="client_nom" length="255"/>
+    <field name="objet" type="string" length="500"/>
+    <field name="montantEstimeHt" type="integer" column="montant_estime_ht"/>
+    <field name="probabilite" type="integer"/>
+    <field name="envoyeLe" type="date_immutable" column="envoye_le"/>
+    <field name="commercialNom" type="string" column="commercial_nom" length="255" nullable="true"/>
+    <field name="commentaire" type="text" nullable="true"/>
+    <field name="statut" type="string" length="20" enum-type="App\Gestion\Domain\Enum\StatutProposition"/>
+    <field name="createdAt" type="datetime_immutable" column="created_at"/>
+    <field name="deciseLe" type="datetime_immutable" column="decise_le" nullable="true"/>
+  </entity>
+</doctrine-mapping>

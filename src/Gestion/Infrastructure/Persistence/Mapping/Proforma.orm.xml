@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+  <entity name="App\Gestion\Domain\Model\Proforma" table="gestion_proforma">
+    <unique-constraints><unique-constraint name="uniq_gestion_proforma_numero" columns="numero"/></unique-constraints>
+    <id name="id" type="integer"><generator strategy="AUTO"/></id>
+    <field name="numero" type="string" length="30"/>
+    <field name="type" type="string" length="30"/>
+    <field name="clientId" type="integer" column="client_id" nullable="true"/>
+    <field name="clientNom" type="string" column="client_nom" length="255"/>
+    <field name="donnees" type="json"/>
+    <field name="totalTtc" type="integer" column="total_ttc"/>
+    <field name="auteurNom" type="string" column="auteur_nom" length="255" nullable="true"/>
+    <field name="creeLe" type="datetime_immutable" column="cree_le"/>
+    <field name="modifieLe" type="datetime_immutable" column="modifie_le"/>
+  </entity>
+</doctrine-mapping>

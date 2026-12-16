@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+  <entity name="App\Gestion\Domain\Model\FichePanneau" table="gestion_fiche_panneau">
+    <unique-constraints><unique-constraint name="uniq_gestion_fiche_panneau" columns="panneau_id"/></unique-constraints>
+    <id name="id" type="integer"><generator strategy="AUTO"/></id>
+    <field name="panneauId" type="integer" column="panneau_id"/>
+    <field name="reference" type="string" length="120"/>
+    <field name="reseau" type="string" length="40"/>
+    <field name="loyerLandlordMensuel" type="integer" column="loyer_landlord_mensuel"/>
+    <field name="taxeOdpMensuelle" type="integer" column="taxe_odp_mensuelle"/>
+    <field name="taxeMunicipaleParM2" type="float" column="taxe_municipale_par_m2"/>
+    <field name="surfaceM2" type="float" column="surface_m2"/>
+    <field name="electriciteMensuelle" type="integer" column="electricite_mensuelle"/>
+    <field name="taxeFonciereMensuelle" type="integer" column="taxe_fonciere_mensuelle"/>
+    <field name="tarifMensuelHt" type="integer" column="tarif_mensuel_ht"/>
+    <field name="updatedAt" type="datetime_immutable" column="updated_at"/>
+  </entity>
+</doctrine-mapping>

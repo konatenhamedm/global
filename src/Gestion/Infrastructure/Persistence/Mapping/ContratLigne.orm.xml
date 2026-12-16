@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+  <entity name="App\Gestion\Domain\Model\ContratLigne" table="gestion_contrat_ligne">
+    <indexes><index name="idx_gestion_ligne_panneau" columns="panneau_id,date_debut,date_fin"/></indexes>
+    <id name="id" type="integer"><generator strategy="AUTO"/></id>
+    <field name="panneauId" type="integer" column="panneau_id"/>
+    <field name="reference" type="string" length="120"/>
+    <field name="emplacement" type="text" nullable="true"/>
+    <field name="format" type="string" length="120" nullable="true"/>
+    <field name="eclairage" type="string" length="120" nullable="true"/>
+    <field name="dateDebut" type="date_immutable" column="date_debut"/>
+    <field name="dateFin" type="date_immutable" column="date_fin"/>
+    <field name="loyerMensuelHt" type="integer" column="loyer_mensuel_ht"/>
+    <field name="taxeOdpMensuelle" type="integer" column="taxe_odp_mensuelle"/>
+    <field name="taxeTmMensuelle" type="integer" column="taxe_tm_mensuelle"/>
+    <field name="taxesEnSus" type="boolean" column="taxes_en_sus"/>
+    <many-to-one field="contrat" target-entity="App\Gestion\Domain\Model\ContratLocation" inversed-by="lignes">
+      <join-column name="contrat_id" nullable="false" on-delete="CASCADE"/>
+    </many-to-one>
+  </entity>
+</doctrine-mapping>

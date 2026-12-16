@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+  <entity name="App\Gestion\Domain\Model\RapportPose" table="gestion_rapport_pose">
+    <unique-constraints><unique-constraint name="uniq_gestion_rapport_numero" columns="numero"/></unique-constraints>
+    <id name="id" type="integer"><generator strategy="AUTO"/></id>
+    <field name="numero" type="string" length="40"/>
+    <field name="clientId" type="integer" column="client_id"/>
+    <field name="clientNom" type="string" column="client_nom" length="255"/>
+    <field name="createdAt" type="datetime_immutable" column="created_at"/>
+    <field name="envoyeLe" type="datetime_immutable" column="envoye_le" nullable="true"/>
+    <field name="envoyeA" type="string" column="envoye_a" length="255" nullable="true"/>
+    <field name="valideLe" type="datetime_immutable" column="valide_le" nullable="true"/>
+    <field name="validationNote" type="text" column="validation_note" nullable="true"/>
+    <field name="validationPreuve" type="string" column="validation_preuve" length="500" nullable="true"/>
+    <one-to-many field="commandes" target-entity="App\Gestion\Domain\Model\CommandeImpression" mapped-by="rapport"/>
+  </entity>
+</doctrine-mapping>

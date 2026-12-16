@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+  <entity name="App\Gestion\Domain\Model\Relance" table="gestion_relance">
+    <indexes><index name="idx_gestion_relance_cible" columns="cible,cible_id"/></indexes>
+    <id name="id" type="integer"><generator strategy="AUTO"/></id>
+    <field name="cible" type="string" column="cible" length="20" enum-type="App\Gestion\Domain\Enum\CibleRelance"/>
+    <field name="cibleId" type="integer" column="cible_id"/>
+    <field name="canal" type="string" length="20" enum-type="App\Gestion\Domain\Enum\CanalRelance"/>
+    <field name="note" type="text" nullable="true"/>
+    <field name="auteurNom" type="string" column="auteur_nom" length="255" nullable="true"/>
+    <field name="date" type="datetime_immutable" column="date_relance"/>
+  </entity>
+</doctrine-mapping>

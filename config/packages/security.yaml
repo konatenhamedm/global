@@ -1,4 +1,11 @@
 security:
+    # Rôles du backoffice Global : la direction englobe commercial et opération ; ROLE_STAFF = tout membre du personnel.
+    role_hierarchy:
+        ROLE_ADMIN: [ROLE_DIRECTION]
+        ROLE_DIRECTION: [ROLE_COMMERCIAL, ROLE_OPERATION]
+        ROLE_COMMERCIAL: [ROLE_STAFF]
+        ROLE_OPERATION: [ROLE_STAFF]
+
     password_hashers:
         Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
         
@@ -55,6 +62,9 @@ security:
 
     # Access control to secure routes
     access_control:
+        - { path: ^/api/gestion, roles: ROLE_STAFF }
+        # Données de référence : lecture publique (site), écriture réservée à la direction
+        - { path: '^/api/(taille|type|soustype|zone|localite|taxe|illumination|orientation|substrat|superficie|specification|civilite|fonction|genre|typeclient)/(create|update|delete)', roles: ROLE_DIRECTION }
         - { path: ^/api/(login_check|auth/login_check), roles: PUBLIC_ACCESS }
         - { path: ^/api/compte/(inscription|user/creation|mot-de-passe), roles: PUBLIC_ACCESS }
         - { path: ^/api/demande-devis/create, roles: PUBLIC_ACCESS }

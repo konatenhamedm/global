@@ -6,12 +6,42 @@ api_auth_login_check:
     path: /api/auth/login_check
     methods: ['POST']
     
-controllers:
+compte_controllers:
     resource:
-        path: ../src/Controller/
-        namespace: App\Controller
+        path: ../src/Compte/UI/Http/Controller/
+        namespace: App\Compte\UI\Http\Controller
     type: attribute
-    
+
+catalogue_controllers:
+    resource:
+        path: ../src/Catalogue/UI/Http/Controller/
+        namespace: App\Catalogue\UI\Http\Controller
+    type: attribute
+
+referentiel_controllers:
+    resource:
+        path: ../src/Referentiel/UI/Http/Controller/
+        namespace: App\Referentiel\UI\Http\Controller
+    type: attribute
+
+site_public_controllers:
+    resource:
+        path: ../src/SitePublic/UI/Http/Controller/
+        namespace: App\SitePublic\UI\Http\Controller
+    type: attribute
+
+commande_controllers:
+    resource:
+        path: ../src/Commande/UI/Http/Controller/
+        namespace: App\Commande\UI\Http\Controller
+    type: attribute
+
+gestion_controllers:
+    resource:
+        path: ../src/Gestion/UI/Http/Controller/
+        namespace: App\Gestion\UI\Http\Controller
+    type: attribute
+
 app.swagger_ui:
     path: /api/doc
     methods: GET

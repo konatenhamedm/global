@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+  <entity name="App\Gestion\Domain\Model\CommandeImpression" table="gestion_commande_impression">
+    <unique-constraints><unique-constraint name="uniq_gestion_impression_numero" columns="numero"/></unique-constraints>
+    <indexes><index name="idx_gestion_impression_client" columns="client_id"/></indexes>
+    <id name="id" type="integer"><generator strategy="AUTO"/></id>
+    <field name="numero" type="string" length="40"/>
+    <field name="clientId" type="integer" column="client_id"/>
+    <field name="clientNom" type="string" column="client_nom" length="255"/>
+    <field name="clientContact" type="string" column="client_contact" length="255" nullable="true"/>
+    <field name="panneauId" type="integer" column="panneau_id"/>
+    <field name="panneauReference" type="string" column="panneau_reference" length="120"/>
+    <field name="montantImpressionHt" type="integer" column="montant_impression_ht"/>
+    <field name="montantPoseHt" type="integer" column="montant_pose_ht"/>
+    <field name="coutProductionHt" type="integer" column="cout_production_ht"/>
+    <field name="format" type="string" length="120" nullable="true"/>
+    <field name="largeurM" type="float" column="largeur_m" nullable="true"/>
+    <field name="hauteurM" type="float" column="hauteur_m" nullable="true"/>
+    <field name="caracteristiquesBache" type="text" column="caracteristiques_bache" nullable="true"/>
+    <field name="conditionsVente" type="text" column="conditions_vente" nullable="true"/>
+    <field name="contratId" type="integer" column="contrat_id" nullable="true"/>
+    <field name="statutPose" type="string" column="statut_pose" length="20" enum-type="App\Gestion\Domain\Enum\StatutPose"/>
+    <field name="statutPaiement" type="string" column="statut_paiement" length="20" enum-type="App\Gestion\Domain\Enum\StatutPaiement"/>
+    <field name="montantPaye" type="integer" column="montant_paye"/>
+    <field name="datePosePrevue" type="date_immutable" column="date_pose_prevue" nullable="true"/>
+    <field name="dateRetraitPrevue" type="date_immutable" column="date_retrait_prevue" nullable="true"/>
+    <field name="datePoseReelle" type="date_immutable" column="date_pose_reelle" nullable="true"/>
+    <field name="dateRetraitReel" type="date_immutable" column="date_retrait_reel" nullable="true"/>
+    <field name="createdAt" type="datetime_immutable" column="created_at"/>
+    <one-to-many field="photos" target-entity="App\Gestion\Domain\Model\PhotoPose" mapped-by="commande" orphan-removal="true">
+      <cascade><cascade-all/></cascade>
+    </one-to-many>
+    <many-to-one field="rapport" target-entity="App\Gestion\Domain\Model\RapportPose" inversed-by="commandes">
+      <join-column name="rapport_id" nullable="true" on-delete="SET NULL"/>
+    </many-to-one>
+  </entity>
+</doctrine-mapping>

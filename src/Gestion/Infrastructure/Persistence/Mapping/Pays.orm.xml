@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+  <entity name="App\Gestion\Domain\Model\Pays" table="gestion_pays">
+    <unique-constraints><unique-constraint name="uniq_gestion_pays_code" columns="code"/></unique-constraints>
+    <id name="id" type="integer"><generator strategy="AUTO"/></id>
+    <field name="code" type="string" length="2"/>
+    <field name="nom" type="string" length="120"/>
+
+  </entity>
+</doctrine-mapping>

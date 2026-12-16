@@ -3,7 +3,7 @@
 namespace App\Service;
 
 use App\Attribute\Source;
-use App\Controller\FileTrait;
+use App\Shared\UI\Http\FileTrait;
 use App\Entity\CodeGenerateur;
 use App\Entity\Colonne;
 use App\Entity\Fichier;
