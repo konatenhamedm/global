@@ -151,6 +151,7 @@ class CommandeController extends ApiController
     #[OA\Tag(name: 'commande')]
     public function getOne(?Commande $commande)
     {
+        $this->acces->exigerCommande($commande);
         try {
             if ($commande) {
                 $response = $this->response($commande);
@@ -287,10 +288,22 @@ class CommandeController extends ApiController
     ): Response {
 
         $data = json_decode($request->getContent(), true);
+        // Un client connecté commande pour lui-même : « client » et « userUpdate » du corps ne sont honorés que pour l'équipe.
+        $equipe = $this->acces->estEquipe();
+        $clientCommande = $equipe ? $clientRepository->find($request->get('client')) : $this->acces->clientCourant();
+        if ($clientCommande === null) {
+            return new JsonResponse(['message' => $equipe ? 'Client inconnu.' : 'Complétez d’abord votre fiche client avant de commander.'], 422);
+        }
+        $this->acces->exigerClient($clientCommande);
+        foreach ((array) $request->get('lignes') as $l) {
+            if (!$faceRepository->findOneBy(['code' => $l['face'] ?? null])) {
+                return new JsonResponse(['message' => sprintf('Face inconnue : %s.', $l['face'] ?? '?')], 422);
+            }
+        }
         $commande = new Commande();
         $commande->setLibelle($this->generateLibelleParJour());
         $commande->setImpressionVisuelle($request->get('impressionVisuelle'));
-        $commande->setClient($clientRepository->find($request->get('client')));
+        $commande->setClient($clientCommande);
         $commande->setCode($this->code());
 
         $dateDebut = new \DateTime($request->get('dateDebut'));
@@ -303,7 +316,7 @@ class CommandeController extends ApiController
         $commande->setDateFin($dateFin);
         $commande->setNombreJour($nombreDeJours);
 
-        $user = $this->userRepository->find($request->get('userUpdate'));
+        $user = $equipe ? $user : $this->acces->utilisateur();
         $commande->setCreatedBy($user);
         $commande->setUpdatedBy($user);
 
@@ -345,8 +358,8 @@ class CommandeController extends ApiController
 
             $avecImpression = new AvecImpression();
             $avecImpression->setEtape('etape_1');
-            $avecImpression->setCreatedBy($this->userRepository->find($request->get('userUpdate')));
-            $avecImpression->setUpdatedBy($this->userRepository->find($request->get('userUpdate')));
+            $avecImpression->setCreatedBy($user);
+            $avecImpression->setUpdatedBy($user);
             $avecImpression->setCreatedAtValue(new DateTime());
             $avecImpression->setUpdatedAt(new DateTime());
             $avecImpressionRepository->add($avecImpression, true);
@@ -356,8 +369,8 @@ class CommandeController extends ApiController
         } else {
             $sansImpression = new SansImpression();
             $sansImpression->setEtape('etape_1');
-            $sansImpression->setCreatedBy($this->userRepository->find($request->get('userUpdate')));
-            $sansImpression->setUpdatedBy($this->userRepository->find($request->get('userUpdate')));
+            $sansImpression->setCreatedBy($user);
+            $sansImpression->setUpdatedBy($user);
             $sansImpression->setCreatedAtValue(new DateTime());
             $sansImpression->setUpdatedAt(new DateTime());
 

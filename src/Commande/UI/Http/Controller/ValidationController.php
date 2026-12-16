@@ -122,6 +122,7 @@ class ValidationController extends ApiController
 
         try {
             $commande = $commandeRepository->find($request->get('commandeId'));
+            $this->acces->exigerCommande($commande);
 
             switch ($request->get('etat')) {
                 case 'devis_attente':
@@ -200,6 +201,8 @@ class ValidationController extends ApiController
             );
 
             $response =  $this->responseData($commande, 'group1', ['Content-Type' => 'application/json']);
+        } catch (\Symfony\Component\Security\Core\Exception\AccessDeniedException $refus) {
+            throw $refus; // 403 : ce n'est pas la commande de ce client
         } catch (\Exception $exception) {
             $this->setMessage("");
             $response = $this->response('[]');
@@ -315,6 +318,7 @@ class ValidationController extends ApiController
             $etape = $request->get('etape');
             $userId = $request->get('userUpdate');
             $commande = $commandeRepository->find($commandeId);
+            $this->acces->exigerCommande($commande);
 
             $avecImpression = $commande->getAvecImpression();
           
@@ -405,6 +409,8 @@ class ValidationController extends ApiController
             $avecImpressionRepository->add($avecImpression, true);
 
             $response = $this->responseData($avecImpression, 'group1', ['Content-Type' => 'application/json']);
+        } catch (\Symfony\Component\Security\Core\Exception\AccessDeniedException $refus) {
+            throw $refus; // 403 : ce n'est pas la commande de ce client
         } catch (\Exception $exception) {
             $this->setMessage("Erreur : " . $exception->getMessage());
             $response = $this->response('[]');
@@ -505,6 +511,7 @@ class ValidationController extends ApiController
             $etape = $request->get('etape');
             $userUpdateId = $request->get('userUpdate');
             $commande = $commandeRepository->find($commandeId);
+            $this->acces->exigerCommande($commande);
             $sansImpression = $commande->getSansImpression();
 
             $filePrefix = str_slug('document_01');
@@ -569,6 +576,8 @@ class ValidationController extends ApiController
 
             $sansImpressionRepository->add($sansImpression, true);
             $response = $this->responseData($sansImpression, 'group1', ['Content-Type' => 'application/json']);
+        } catch (\Symfony\Component\Security\Core\Exception\AccessDeniedException $refus) {
+            throw $refus; // 403 : ce n'est pas la commande de ce client
         } catch (\Exception $exception) {
             $this->setMessage("Erreur : " . $exception->getMessage());
             $response = $this->response('[]');

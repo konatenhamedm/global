@@ -149,6 +149,7 @@ class ClientController extends ApiController
     #[OA\Tag(name: 'client')]
     public function getOne(?Client $client)
     {
+        $this->acces->exigerClient($client);
         try {
             $response =  $this->responseData($client, 'group1', ['Content-Type' => 'application/json']);
         } catch (\Exception $exception) {
@@ -233,6 +234,10 @@ class ClientController extends ApiController
             ? $json[$key]
             : $request->get($key, $default);
 
+        $equipe = $this->acces->estEquipe();
+        if (!$equipe && $this->acces->clientCourant() !== null) {
+            return new JsonResponse(['message' => 'Votre compte possède déjà une fiche client.'], 409);
+        }
         $client = new Client();
 
         $typeCode = trim((string) ($param('type', 'individual') ?: 'individual'));
@@ -268,7 +273,8 @@ class ClientController extends ApiController
             }
         }
 
-        $actor = $param('userUpdate') ? $this->userRepository->find($param('userUpdate')) : null;
+        // Un client connecté ne peut agir que pour lui-même : userUpdate / userId du corps ne sont honorés que pour l'équipe.
+        $actor = $equipe && $param('userUpdate') ? $this->userRepository->find($param('userUpdate')) : null;
         if ($actor === null && $this->getUser() instanceof User) {
             $actor = $this->getUser();
         }
@@ -284,7 +290,7 @@ class ClientController extends ApiController
 
         $clientRepository->add($client, true);
 
-        $userId = $param('userId');
+        $userId = $equipe ? $param('userId') : ($this->getUser() instanceof User ? $this->getUser()->getId() : null);
         if ($userId) {
             $user = $userRepository->find($userId);
             if ($user instanceof User) {
@@ -372,6 +378,7 @@ class ClientController extends ApiController
     #[OA\Tag(name: 'client')]
     public function update(Request $request, ?Client $client, ClientRepository $clientRepository, TypeClientRepository $typeClientRepository, GenreRepository $genreRepository, CiviliteRepository $civiliteRepository, FonctionRepository $fonctionRepository): Response
     {
+        $this->acces->exigerClient($client);
         try {
             $json = json_decode($request->getContent(), true);
             $hasParam = static fn (string $key): bool => (is_array($json) && array_key_exists($key, $json))

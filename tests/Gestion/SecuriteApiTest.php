@@ -169,6 +169,65 @@ final class SecuriteApiTest extends GestionWebTestCase
         self::assertSame(201, $statuts[0]);
     }
 
+    /** Deux clients inscrits depuis le site : chacun n'accède qu'à son propre espace. */
+    public function testChaqueClientNeVoitQueSesDonnees(): void
+    {
+        $this->panneau('IVC A 003');
+        $f = (new \App\Entity\Face())->setCode('IVCA003-A')->setNumFace('1')->setPrix('100000')->setPanneau($this->em->getRepository(\App\Entity\Panneau::class)->findOneBy(['code' => 'IVC A 003']));
+        $this->em->persist($f);
+        $this->em->flush();
+        $ids = [];
+        foreach (['awa', 'koffi'] as $qui) {
+            $this->http->setServerParameter('HTTP_AUTHORIZATION', '');
+            $r = $this->api('POST', '/api/compte/inscription', ['prenom' => $qui, 'nom' => 'Test', 'email' => "$qui@exemple.ci", 'telephone' => '0700000000', 'password' => 'MotDePasse#2026', 'consentement' => true]);
+            self::assertSame(201, $r['status'], $r['raw']);
+            $ids[$qui] = $r['json']['data']['clientId'];
+        }
+        // Awa se connecte : sa fiche oui, celle de Koffi non (lecture et modification)
+        $this->connecter('awa@exemple.ci', ['ROLE_USER'], 'CLIENT');
+        self::assertSame(200, $this->api('GET', '/api/client/get/one/'.$ids['awa'])['status']);
+        self::assertSame(403, $this->api('GET', '/api/client/get/one/'.$ids['koffi'])['status']);
+        self::assertSame(403, $this->api('POST', '/api/client/update/'.$ids['koffi'], ['nom' => 'Pirate'])['status']);
+        $maj = $this->api('POST', '/api/client/update/'.$ids['awa'], ['nom' => 'Koné']);
+        self::assertSame(200, $maj['status'], substr(strip_tags($maj['raw']), 0, 600));
+        // elle ne peut pas créer une 2e fiche ni rattacher un autre compte
+        self::assertSame(409, $this->api('POST', '/api/client/create', ['nom' => 'X', 'prenoms' => 'Y', 'contact' => '1', 'email' => 'x@y.ci'])['status']);
+        // commande : toujours pour elle-même, même si le corps désigne Koffi
+        $cmd = $this->api('POST', '/api/commande/create', ['client' => $ids['koffi'], 'impressionVisuelle' => 'sans', 'dateDebut' => (new \DateTimeImmutable('+10 days'))->format('Y-m-d'), 'dateFin' => (new \DateTimeImmutable('+40 days'))->format('Y-m-d'), 'lignes' => [['face' => 'IVCA003-A']]]);
+        self::assertSame(200, $cmd['status'], $cmd['raw']);
+        $commandeId = ($cmd['json']['data'] ?? $cmd['json'])['id'];
+        self::assertSame(200, $this->api('GET', '/api/commande/get/one/'.$commandeId)['status']);
+        self::assertSame(200, $this->api('GET', '/api/customer/liste/commande/'.$ids['awa'])['status']);
+        self::assertSame(403, $this->api('GET', '/api/customer/liste/commande/'.$ids['koffi'])['status']);
+        self::assertSame(422, $this->api('POST', '/api/commande/create', ['impressionVisuelle' => 'sans', 'dateDebut' => '2027-01-01', 'dateFin' => '2027-02-01', 'lignes' => [['face' => 'INCONNUE']]])['status']);
+        // Koffi ne voit pas la commande d'Awa et ne peut pas la valider
+        $this->connecter('koffi@exemple.ci', ['ROLE_USER'], 'CLIENT');
+        self::assertSame(403, $this->api('GET', '/api/commande/get/one/'.$commandeId)['status']);
+        self::assertSame(403, $this->api('POST', '/api/validation/commande', ['commandeId' => $commandeId, 'etat' => 'devis_attente'])['status']);
+        // l'équipe voit tout
+        $this->connecter('com@test.ci', ['ROLE_COMMERCIAL'], 'ADMIN');
+        self::assertSame(200, $this->api('GET', '/api/commande/get/one/'.$commandeId)['status']);
+        self::assertSame(200, $this->api('GET', '/api/client/get/one/'.$ids['koffi'])['status']);
+    }
+
+    public function testReglesDeLaDemandeDeDevis(): void
+    {
+        $this->panneau('IVC A 003');
+        $base = ['prenom' => 'Awa', 'nom' => 'Koné', 'email' => 'awa@exemple.ci', 'telephone' => '0700000000', 'consentement' => true, 'panneaux' => []];
+        self::assertSame(422, $this->api('POST', '/api/demande-devis/create', ['dateDebutSouhaitee' => '2020-01-01'] + $base)['status'], 'date passée');
+        self::assertSame(422, $this->api('POST', '/api/demande-devis/create', ['dureeMois' => 5] + $base)['status'], 'durée hors 1/2/3/6/12');
+        self::assertSame(201, $this->api('POST', '/api/demande-devis/create', ['dureeMois' => null, 'dateDebutSouhaitee' => null] + $base)['status'], 'durée « à définir »');
+        // connecté : la demande est rattachée au client même si l'e-mail saisi est différent, et apparaît dans « Mes demandes »
+        $this->http->setServerParameter('HTTP_AUTHORIZATION', '');
+        $ins = $this->api('POST', '/api/compte/inscription', ['prenom' => 'Koffi', 'nom' => 'Yao', 'email' => 'koffi@exemple.ci', 'telephone' => '0700000001', 'password' => 'MotDePasse#2026', 'consentement' => true]);
+        self::assertSame(201, $ins['status']);
+        $this->connecter('koffi@exemple.ci', ['ROLE_USER'], 'CLIENT');
+        $r = $this->api('POST', '/api/demande-devis/create', ['email' => 'autre-adresse@exemple.ci', 'client' => 999999] + $base);
+        self::assertSame(201, $r['status'], $r['raw']);
+        $mine = $this->api('GET', '/api/demande-devis/mine')['json']['data'];
+        self::assertContains($r['json']['data']['id'], array_column($mine, 'id'));
+    }
+
     /** @param list<string> $roles */
     private function connecter(string $email, array $roles, string $type, bool $creer = true): void
     {

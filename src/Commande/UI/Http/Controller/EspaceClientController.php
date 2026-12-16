@@ -214,6 +214,7 @@ class EspaceClientController extends ApiController
     //#[Security(name: 'Bearer')]
     public function getListeCommandeCustomer(CommandeRepository $commandeRepository, $IdClient): Response
     {
+        $this->acces->exigerClient($IdClient);
         try {
             $commandes = $commandeRepository->findBy(['client' => $IdClient]);
             $response =  $this->responseData($commandes, 'group_commande', ['Content-Type' => 'application/json']);

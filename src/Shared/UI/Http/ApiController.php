@@ -25,6 +25,14 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 abstract class ApiController extends AbstractController
 {
+    protected \App\Shared\Security\AccesClient $acces;
+
+    #[\Symfony\Contracts\Service\Attribute\Required]
+    public function setAccesClient(\App\Shared\Security\AccesClient $acces): void
+    {
+        $this->acces = $acces;
+    }
+
     use FileTrait;
 
     protected const UPLOAD_PATH = 'media_deeps';
