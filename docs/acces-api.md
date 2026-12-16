@@ -16,4 +16,5 @@ Les règles sont dans `config/packages/security.yaml` (évaluées dans l'ordre, 
 
 Points à connaître :
 - Un client (`ROLE_USER`) ne peut pas lister les demandes, les clients ni modifier le catalogue.
-- Les routes « Connecté » ne vérifient pas encore que la ressource appartient à l'utilisateur (ex. `GET /client/get/one/{id}` accepte n'importe quel identifiant) : à renforcer.
+- Propriété des données : un client connecté n'accède qu'à SA fiche (`/client/get/one`, `/client/update`), SES commandes (`/commande/get/one`, `/validation/*`, `/customer/liste/commande/{id}`) et SES demandes de devis ; sur celles d'un autre client : `403`. Détail dans `FICHE_BACKEND_SITE_v2.md` §5.
+- Les refus (`401`, `403`) sont en JSON `{ "code", "message" }`.

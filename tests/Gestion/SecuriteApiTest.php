@@ -49,7 +49,10 @@ final class SecuriteApiTest extends GestionWebTestCase
         // un client connecté (ROLE_USER) : son espace oui, l'administration non
         $this->connecter('client@test.ci', ['ROLE_USER'], 'CLIENT');
         self::assertSame(200, $this->api('GET', '/api/demande-devis/mine')['status']);
-        self::assertSame(403, $this->api('GET', '/api/demande-devis')['status']);
+        $refus = $this->api('GET', '/api/demande-devis');
+        self::assertSame(403, $refus['status']);
+        self::assertSame(403, $refus['json']['code'] ?? null, 'le refus est en JSON, pas en HTML');
+        self::assertNotEmpty($refus['json']['message']);
         self::assertSame(403, $this->api('POST', '/api/panneau/create', ['code' => 'X'])['status']);
         self::assertSame(403, $this->api('GET', '/api/client')['status']);
         self::assertSame(403, $this->api('GET', '/api/gestion/panneaux')['status']);

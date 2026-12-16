@@ -54,6 +54,7 @@ security:
             stateless: true
             jwt: ~
             provider: app_users
+            access_denied_handler: App\Shared\UI\Http\RefusAccesJson
 
         # Default authentication for main users
         main:
