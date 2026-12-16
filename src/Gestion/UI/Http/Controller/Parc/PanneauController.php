@@ -70,10 +70,27 @@ final class PanneauController extends GestionController
             'reference' => (string) $p->texte('reference', true), 'commune' => $p->texte('commune'), 'localisation' => $p->texte('localisation'),
             'tailleId' => $p->entier('tailleId'), 'illuminationId' => $p->entier('illuminationId'), 'surfaceM2' => $p->decimal('surfaceM2'),
             'tarifMensuelHt' => $p->entier('tarifMensuelHt', false, 0), 'gpsLat' => $p->texte('gpsLat'), 'gpsLong' => $p->texte('gpsLong'),
+            'faces' => array_key_exists('faces', $p->brut()) ? $this->faces($p) : null,
         ], [
             'loyerLandlord' => (int) $p->entier('loyerLandlordMensuel', false, 0), 'taxeOdp' => (int) $p->entier('taxeOdpMensuelle', false, 0), 'tmParM2' => (float) $p->decimal('taxeMunicipaleParM2', false, 0.0),
             'electricite' => (int) $p->entier('electriciteMensuelle', false, 0), 'taxeFonciere' => (int) $p->entier('taxeFonciereMensuelle', false, 0),
         ]);
+    }
+
+    /** @return list<array{id:?int, numFace:string, prix:int, etat:string, legende:?string}> */
+    private function faces(\App\Gestion\UI\Http\Payload $p): array
+    {
+        $out = [];
+        foreach ($p->liste('faces') as $i => $f) {
+            $f = new \App\Gestion\UI\Http\Payload(is_array($f) ? $f : []);
+            $etat = $f->texte('etat') ?? 'Libre';
+            if (!in_array($etat, ['Libre', 'Reserve', 'Encours'], true)) {
+                throw new DomainException(sprintf('État inconnu pour la face %d.', $i + 1), 'validation');
+            }
+            $out[] = ['id' => $f->entier('id'), 'numFace' => $f->texte('numFace') ?? (string) ($i + 1), 'prix' => (int) $f->entier('prix', false, 0), 'etat' => $etat, 'legende' => $f->texte('legende')];
+        }
+
+        return $out;
     }
 
     /** Photos qui identifient le panneau : photo principale puis images de ses faces. */

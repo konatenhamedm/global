@@ -18,7 +18,7 @@ final class EnregistrerPanneau
     }
 
     /**
-     * @param array{reference:string, commune:?string, localisation:?string, tailleId:?int, illuminationId:?int, surfaceM2:?float, tarifMensuelHt:?int, gpsLat:?string, gpsLong:?string} $d
+     * @param array{reference:string, commune:?string, localisation:?string, tailleId:?int, illuminationId:?int, surfaceM2:?float, tarifMensuelHt:?int, gpsLat:?string, gpsLong:?string, faces?:?list<array{id:?int, numFace:string, prix:int, etat:string, legende:?string}>} $d
      * @param array{loyerLandlord:int, taxeOdp:int, tmParM2:float, electricite:int, taxeFonciere:int} $couts
      */
     public function __invoke(?int $panneauId, string $reseau, array $d, array $couts = ['loyerLandlord' => 0, 'taxeOdp' => 0, 'tmParM2' => 0.0, 'electricite' => 0, 'taxeFonciere' => 0]): int

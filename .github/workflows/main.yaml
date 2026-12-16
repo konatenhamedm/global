@@ -1,20 +1,96 @@
 name: CD
 
+# Déploiement continu du backend Global Outdoor (https://back.globaloutdoor.ci), même mécanique que back_InstaPoint.
+#
+# Secrets GitHub requis : APP_HOST  APP_USER  APP_PASS   (accès SSH au serveur)
+# Variable optionnelle  : BACK_DIR (défaut : /var/www/back.globaloutdoor.ci/web)
+#
+# Le .env de production, var/ et public/uploads restent sur le serveur : ils ne sont jamais écrasés.
+
 on:
   push:
     branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-backend-global
+  cancel-in-progress: false
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: test
+      DATABASE_URL: sqlite:///%kernel.project_dir%/var/gestion_it.db
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: intl, pdo_sqlite, pdo_pgsql, gd, zip, mbstring, xml, dom, simplexml, xmlwriter
+          tools: composer
+      - run: composer install --no-interaction --prefer-dist
+      - run: php bin/console lint:container
+      - run: vendor/bin/phpunit
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
 
     env:
-       SSHPASS: ${{ secrets.APP_PASS }}
+      SSHPASS: ${{ secrets.APP_PASS }}
+      BACK_DIR: ${{ vars.BACK_DIR || '/var/www/back.globaloutdoor.ci/web' }}
+      SSH_OPTS: -o StrictHostKeyChecking=no -o ConnectTimeout=60 -o ConnectionAttempts=5 -o ServerAliveInterval=15
+      TARGET: ${{ secrets.APP_USER }}@${{ secrets.APP_HOST }}
 
     steps:
       - uses: actions/checkout@v4
-      - name: APT UPDATE and install SSHPASS
-        run: sudo apt update && sudo apt install -y sshpass
-      - name: deploy
+
+      - name: Install SSHPASS
+        run: sudo apt update && sudo apt install sshpass rsync -y
+
+      - name: Backup Database Before Deploy
         run: |
-          sshpass -e ssh -o StrictHostKeyChecking=no ${{ secrets.APP_USER }}@${{ secrets.APP_HOST }} "cd ../var/www/back.globaloutdoor.ci/web && git pull origin main && composer install --optimize-autoloader --no-interaction && php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration && php bin/console cache:clear --no-interaction"
+          sshpass -e ssh $SSH_OPTS $TARGET "bash -s" -- "$BACK_DIR" <<'REMOTE' || echo "⚠️ Backup échoué, déploiement continue..."
+          cd "$1"; BACKUP_DIR="$HOME/backups/db"; mkdir -p "$BACKUP_DIR"
+          URL="$(grep -h '^DATABASE_URL=' .env.local .env 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"')"
+          F="$BACKUP_DIR/global_pre_deploy_$(date +%Y%m%d_%H%M%S).sql.gz"
+          case "$URL" in
+            postgres*) pg_dump "${URL%%\?*}" | gzip > "$F" ;;
+            mysql*) echo "MySQL : sauvegarde à configurer"; exit 1 ;;
+            *) echo "Base non reconnue"; exit 1 ;;
+          esac
+          echo "✅ Backup : $F"
+          ls -t "$BACKUP_DIR"/*.sql.gz 2>/dev/null | tail -n +11 | xargs -r rm -f
+          REMOTE
+
+      - name: Upload code
+        run: |
+          sshpass -e rsync -az --delete -e "ssh $SSH_OPTS" \
+            --exclude .git --exclude .github --exclude '.env' --exclude '.env.local' --exclude '.env.*.local' \
+            --exclude var --exclude vendor --exclude public/uploads --exclude public/media --exclude node_modules \
+            --exclude backoffice --exclude tests --exclude compose.yaml --exclude compose.override.yaml --exclude '*.code-workspace' \
+            ./ $TARGET:$BACK_DIR/
+
+      - name: Install, migrate and clear cache
+        run: |
+          sshpass -e ssh $SSH_OPTS $TARGET "bash -s" -- "$BACK_DIR" <<'REMOTE'
+          set -e
+          cd "$1"
+          export APP_ENV=prod
+          mkdir -p var
+          composer install --no-dev --optimize-autoloader --no-interaction
+          php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
+          php bin/console cache:clear --no-interaction
+          php bin/console cache:warmup --no-interaction
+          REMOTE
+
+      - name: Health check
+        run: |
+          for i in {1..6}; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" https://back.globaloutdoor.ci/api/gestion/ping || true)
+            echo "HTTP $code"
+            case "$code" in 2*|3*|401|403|404) exit 0 ;; esac
+            sleep 10
+          done
+          echo "❌ Le backend ne répond pas correctement"; exit 1

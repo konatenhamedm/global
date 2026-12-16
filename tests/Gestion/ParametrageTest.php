@@ -33,6 +33,24 @@ final class ParametrageTest extends GestionWebTestCase
         self::assertContains($this->api('DELETE', '/api/gestion/parametrage/reseaux/'.$reseauId)['status'], [409, 422]);
         self::assertSame(422, $this->api('POST', '/api/gestion/panneaux', ['reference' => 'ZZ', 'reseau' => 'INCONNU'])['status']);
 
+        // Faces d'un panneau : création, lecture, modification, suppression
+        $f = $this->api('POST', '/api/gestion/panneaux', ['reference' => 'MU-10', 'reseau' => $code, 'faces' => [
+            ['numFace' => 'A', 'prix' => 120000, 'legende' => 'Côté route'], ['numFace' => 'B', 'prix' => 90000, 'etat' => 'Reserve'],
+        ]]);
+        self::assertSame(201, $f['status'], $f['raw']);
+        $trouve = fn () => array_values(array_filter($this->api('GET', '/api/gestion/panneaux?q=MU-10')['json']['results'], fn ($x) => $x['reference'] === 'MU-10'))[0];
+        $faces = $trouve()['faces'];
+        self::assertCount(2, $faces);
+        self::assertSame([120000, 90000], array_column($faces, 'prix'));
+        self::assertSame('MU-10-A', $faces[0]['code']);
+        $maj = $this->api('PUT', '/api/gestion/panneaux/'.$f['json']['id'], ['reference' => 'MU-10', 'reseau' => $code, 'faces' => [['id' => $faces[0]['id'], 'numFace' => 'A', 'prix' => 150000, 'etat' => 'Libre']]]);
+        self::assertSame(200, $maj['status'], $maj['raw']);
+        self::assertSame([150000], array_column($trouve()['faces'], 'prix'));
+        // sans la clé « faces », les faces ne sont pas touchées
+        self::assertSame(200, $this->api('PUT', '/api/gestion/panneaux/'.$f['json']['id'], ['reference' => 'MU-10', 'reseau' => $code])['status']);
+        self::assertCount(1, $trouve()['faces']);
+        self::assertSame(422, $this->api('POST', '/api/gestion/panneaux', ['reference' => 'MU-11', 'reseau' => $code, 'faces' => [['prix' => 1, 'etat' => 'Bidon']]])['status']);
+
         // Une ville ou un pays inutilisés se suppriment ; un pays avec villes ou réseaux non
         self::assertContains($this->api('DELETE', '/api/gestion/parametrage/pays/'.$paysId)['status'], [409, 422]);
         self::assertSame(204, $this->api('DELETE', '/api/gestion/parametrage/villes/'.$ville['json']['id'])['status']);

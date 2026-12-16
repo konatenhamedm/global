@@ -114,8 +114,31 @@ final class DbalConsultationParc implements ConsultationParc
             ];
         }
         $taille = max(1, min(200, $taille));
+        $pageItems = array_slice($items, (max(1, $page) - 1) * $taille, $taille);
 
-        return ['count' => count($items), 'results' => array_slice($items, (max(1, $page) - 1) * $taille, $taille)];
+        return ['count' => count($items), 'results' => $this->avecFaces($pageItems)];
+    }
+
+    /**
+     * @param list<array<string,mixed>> $items
+     * @return list<array<string,mixed>>
+     */
+    private function avecFaces(array $items): array
+    {
+        if (!$items) {
+            return $items;
+        }
+        $rows = $this->db->fetchAllAssociative(
+            'SELECT id, panneau_id, num_face, code, prix, etat, legende FROM face WHERE panneau_id IN (?) ORDER BY id',
+            [array_column($items, 'id')],
+            [\Doctrine\DBAL\ArrayParameterType::INTEGER],
+        );
+        $parPanneau = [];
+        foreach ($rows as $r) {
+            $parPanneau[(int) $r['panneau_id']][] = ['id' => (int) $r['id'], 'code' => $r['code'], 'numFace' => $r['num_face'], 'prix' => (int) round((float) $r['prix']), 'etat' => $r['etat'], 'legende' => $r['legende']];
+        }
+
+        return array_map(fn ($it) => $it + ['faces' => $parPanneau[$it['id']] ?? []], $items);
     }
 
     public function periodesOccupation(\DateTimeImmutable $debut, \DateTimeImmutable $fin): array
