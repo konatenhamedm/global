@@ -33,4 +33,17 @@ final class DoctrineContratRepository extends DoctrineBase implements ContratRep
 
         return $this->paginer($qb, $page, $taille);
     }
+
+    public function facturables(): array
+    {
+        return $this->em->createQueryBuilder()->select('e')->from(ContratLocation::class, 'e')
+            ->where('e.statut IN (:st)')->setParameter('st', [StatutContrat::EN_ATTENTE, StatutContrat::SIGNE])
+            ->orderBy('e.id', 'DESC')->getQuery()->getResult();
+    }
+
+    public function derniersPaiements(int $limite): array
+    {
+        return $this->em->createQueryBuilder()->select('p', 'c')->from(\App\Gestion\Domain\Model\PaiementContrat::class, 'p')->join('p.contrat', 'c')
+            ->orderBy('p.datePaiement', 'DESC')->addOrderBy('p.id', 'DESC')->setMaxResults($limite)->getQuery()->getResult();
+    }
 }

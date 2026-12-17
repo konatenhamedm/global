@@ -30,10 +30,17 @@ final class Presenter
             'createdAt' => self::d($c->createdAt(), 'c'), 'envoyeLe' => self::d($c->envoyeLe(), 'c'), 'signeLe' => self::d($c->signeLe(), 'c'),
         ];
         if ($detail) {
-            $base += ['termesPaiement' => $c->termesPaiement(), 'conditionsVente' => $c->conditionsVente(), 'lignes' => array_map(self::ligne(...), $c->lignes()->toArray())];
+            $base += ['termesPaiement' => $c->termesPaiement(), 'conditionsVente' => $c->conditionsVente(), 'lignes' => array_map(self::ligne(...), $c->lignes()->toArray()),
+                'paiements' => array_map(self::paiement(...), $c->paiements()->toArray())];
         }
 
         return $base;
+    }
+
+    public static function paiement(\App\Gestion\Domain\Model\PaiementContrat $p): array
+    {
+        return ['id' => $p->id(), 'montant' => $p->montant(), 'datePaiement' => self::d($p->datePaiement()), 'mode' => $p->mode()->value, 'modeLibelle' => $p->mode()->libelle(),
+            'reference' => $p->reference(), 'note' => $p->note(), 'enregistrePar' => $p->enregistrePar(), 'createdAt' => self::d($p->createdAt(), 'c')];
     }
 
     public static function ligne(ContratLigne $l): array

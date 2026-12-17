@@ -1,4 +1,4 @@
-import type { Canal, EtatPanneau, EtatRapport, Role, StatutContrat, StatutPaiement, StatutPose, StatutProposition, TypePhoto } from './types'
+import type { Canal, EtatPanneau, EtatRapport, ModePaiement, Role, StatutContrat, StatutPaiement, StatutPose, StatutProposition, TypePhoto } from './types'
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'info' | 'pending' | 'neutral' | 'brand'
 
@@ -30,6 +30,7 @@ export const STATUT_CONTRAT: Record<StatutContrat, Entry> = {
 export const STATUT_PAIEMENT: Record<StatutPaiement, Entry> = {
   EN_ATTENTE: { label: 'Impayé', tone: 'bad' }, PARTIEL: { label: 'Partiel', tone: 'warn' }, PAYE: { label: 'Payé', tone: 'ok' },
 }
+export const MODE_PAIEMENT: Record<ModePaiement, string> = { VIREMENT: 'Virement', CHEQUE: 'Chèque', ESPECES: 'Espèces', MOBILE_MONEY: 'Mobile money', AUTRE: 'Autre' }
 export const STATUT_POSE: Record<StatutPose, Entry> = {
   A_PLANIFIER: { label: 'À planifier', tone: 'pending' }, PLANIFIEE: { label: 'Planifiée', tone: 'info' }, POSEE: { label: 'Posée', tone: 'ok' }, RETIREE: { label: 'Retirée', tone: 'neutral' },
 }

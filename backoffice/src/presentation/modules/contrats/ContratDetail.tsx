@@ -1,16 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CheckCircle2, FileDown, Phone, Send, Wallet } from 'lucide-react'
+import { Ban, CheckCircle2, FileDown, Phone, Send, Trash2, Wallet } from 'lucide-react'
 import { useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { preremplirDepuisContrat } from '../proformas/ProformaEditeur'
 import { PdfViewer, type SourcePdf } from '../../components/ui/PdfViewer'
 import { api } from '@/lib/api'
-import { fmtDate, fmtFCFA, STATUT_CONTRAT, STATUT_PAIEMENT } from '@/lib/format'
+import { fmtDate, fmtFCFA, MODE_PAIEMENT, STATUT_CONTRAT, STATUT_PAIEMENT } from '@/lib/format'
 import type { Contrat } from '@/lib/types'
 import { StatusBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog, Modal } from '../../components/ui/Modal'
-import { Input } from '../../components/ui/Field'
+import { EncaisserModal, useRafraichirFinances } from '../encaissements/EncaisserModal'
 import { Tabs } from '../../components/ui/Tabs'
 import { useToast } from '../../components/ui/Toast'
 import { Historique, RelanceModal } from '../../components/RelanceModal'
@@ -21,15 +21,21 @@ export function ContratDetail({ id, onClose }: { id: number; onClose: () => void
   const toast = useToast(), qc = useQueryClient()
   const q = useQuery({ queryKey: ['contrat', id], queryFn: () => api.get<Contrat>(`/gestion/contrats/${id}`) })
   const [onglet, setOnglet] = useState<'lignes' | 'finances' | 'suivi'>('lignes')
-  const [montant, setMontant] = useState('')
+  const [encaisser, setEncaisser] = useState(false), [paiementAnnule, setPaiementAnnule] = useState<number | null>(null)
   const [relance, setRelance] = useState(false), [annuler, setAnnuler] = useState(false)
   const c = q.data
 
-  const refresh = () => { qc.invalidateQueries({ queryKey: ['contrat', id] }); qc.invalidateQueries({ queryKey: ['contrats'] }); qc.invalidateQueries({ queryKey: ['alertes'] }); qc.invalidateQueries({ queryKey: ['dashboard'] }); qc.invalidateQueries({ queryKey: ['relances'] }) }
+  const rafraichir = useRafraichirFinances()
+  const refresh = () => { rafraichir(id); qc.invalidateQueries({ queryKey: ['contrats'] }) }
   const action = (path: string, ok: string, body?: unknown) => ({ path, ok, body })
   const run = useMutation({
     mutationFn: ({ path, body }: { path: string; ok: string; body?: unknown }) => api.post(`/gestion/contrats/${id}/${path}`, body),
-    onSuccess: (_d, v) => { toast.success(v.ok); refresh(); setAnnuler(false); setMontant('') },
+    onSuccess: (_d, v) => { toast.success(v.ok); refresh(); setAnnuler(false) },
+    onError: toast.error,
+  })
+  const retirerPaiement = useMutation({
+    mutationFn: (pid: number) => api.del(`/gestion/contrats/${id}/paiements/${pid}`),
+    onSuccess: () => { toast.success('Paiement annulé : le solde a été recalculé.'); refresh(); setPaiementAnnule(null) },
     onError: toast.error,
   })
   const navigate = useNavigate()
@@ -81,13 +87,23 @@ export function ContratDetail({ id, onClose }: { id: number; onClose: () => void
               <Ligne k="Total TTC (TVA 18 % + TSP 3 %)" v={fmtFCFA(c.montantTotalTtc)} />
               <Ligne k="Déjà encaissé" v={fmtFCFA(c.montantPaye)} />
               <Ligne k="Solde dû" v={fmtFCFA(c.soldeDu)} strong />
-              {c.soldeDu > 0 && c.statut !== 'ANNULE' && (
-                <div className="mt-3 flex items-end gap-2"><Input label="Encaisser un paiement (TTC)" type="number" min={1} max={c.soldeDu} value={montant} onChange={e => setMontant(e.target.value)} wrapperClassName="flex-1" placeholder={String(c.soldeDu)} />
-                  <Button icon={<Wallet className="size-4" />} disabled={!Number(montant)} loading={run.isPending} onClick={() => run.mutate(action('paiements', 'Paiement enregistré.', { montant: Number(montant) }))}>Encaisser</Button></div>)}
+              {c.soldeDu > 0 && c.statut !== 'ANNULE' && <Button className="mt-3 w-full" icon={<Wallet className="size-4" />} onClick={() => setEncaisser(true)}>Encaisser un paiement</Button>}
             </div>
             <div className="rounded-xl border border-line p-4 text-sm"><h3 className="mb-2 font-bold">Résumé</h3>
               <Ligne k="Période" v={`${fmtDate(c.dateDebut)} → ${fmtDate(c.dateFin)}`} /><Ligne k="Panneaux" v={String(c.nbPanneaux)} /><Ligne k="Créé le" v={fmtDate(c.createdAt)} />
               <Ligne k="Envoyé le" v={fmtDate(c.envoyeLe)} /><Ligne k="Signé le" v={fmtDate(c.signeLe)} /></div>
+            <div className="rounded-xl border border-line p-4 md:col-span-2">
+              <h3 className="mb-2 text-sm font-bold">Historique des paiements</h3>
+              {!c.paiements?.length ? <p className="text-xs text-muted">Aucun paiement enregistré.</p> : (
+                <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm">
+                  <thead className="text-[11px] uppercase tracking-wider text-muted"><tr><th className="py-1.5 pr-3">Date</th><th className="pr-3">Mode</th><th className="pr-3">Référence</th><th className="pr-3 text-right">Montant</th><th className="pr-3">Saisi par</th><th /></tr></thead>
+                  <tbody className="divide-y divide-line">{c.paiements.map(p => (
+                    <tr key={p.id}><td className="whitespace-nowrap py-2 pr-3 text-xs">{fmtDate(p.datePaiement)}</td><td className="pr-3 text-xs">{MODE_PAIEMENT[p.mode]}</td>
+                      <td className="pr-3 text-xs">{p.reference ?? '—'}{p.note && <div className="text-muted">{p.note}</div>}</td>
+                      <td className="pr-3 text-right font-semibold tabular-nums">{fmtFCFA(p.montant)}</td><td className="pr-3 text-xs text-muted">{p.enregistrePar ?? '—'}</td>
+                      <td className="text-right"><button type="button" title="Annuler ce paiement" aria-label="Annuler ce paiement" className="rounded-lg p-1.5 text-muted hover:bg-rose-50 hover:text-rose-600" onClick={() => setPaiementAnnule(p.id)}><Trash2 className="size-4" /></button></td></tr>))}</tbody>
+                </table></div>)}
+            </div>
           </div>}
 
           {onglet === 'suivi' && <div className="grid gap-6 md:grid-cols-2">
@@ -96,6 +112,9 @@ export function ContratDetail({ id, onClose }: { id: number; onClose: () => void
           </div>}
         </div>
       )}
+      {encaisser && c && <EncaisserModal contrat={c} onClose={() => setEncaisser(false)} />}
+      <ConfirmDialog open={paiementAnnule != null} onClose={() => setPaiementAnnule(null)} danger title="Annuler ce paiement ?" message="Le montant sera retiré de l'encaissé et le solde dû recalculé. À utiliser en cas d'erreur de saisie." confirmLabel="Annuler le paiement"
+        loading={retirerPaiement.isPending} onConfirm={() => paiementAnnule != null && retirerPaiement.mutate(paiementAnnule)} />
       {relance && c && <RelanceModal cible="CONTRAT" id={id} titre={`${c.clientNom} — ${c.numero}`} onClose={() => setRelance(false)} />}
       <ConfirmDialog open={annuler} onClose={() => setAnnuler(false)} danger title="Annuler ce contrat ?" message="Les panneaux seront libérés. Cette action est définitive." confirmLabel="Annuler le contrat"
         loading={run.isPending} onConfirm={() => run.mutate(action('annuler', 'Contrat annulé.'))} />

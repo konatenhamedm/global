@@ -24,5 +24,9 @@
     <one-to-many field="lignes" target-entity="App\Gestion\Domain\Model\ContratLigne" mapped-by="contrat" orphan-removal="true">
       <cascade><cascade-all/></cascade>
     </one-to-many>
+    <one-to-many field="paiements" target-entity="App\Gestion\Domain\Model\PaiementContrat" mapped-by="contrat" orphan-removal="true">
+      <cascade><cascade-all/></cascade>
+      <order-by><order-by-field name="datePaiement" direction="ASC"/><order-by-field name="id" direction="ASC"/></order-by>
+    </one-to-many>
   </entity>
 </doctrine-mapping>

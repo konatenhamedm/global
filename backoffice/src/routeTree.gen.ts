@@ -17,6 +17,7 @@ import { Route as AppCalendrierRouteImport } from './routes/_app/calendrier'
 import { Route as AppCarteRouteImport } from './routes/_app/carte'
 import { Route as AppClientsRouteImport } from './routes/_app/clients'
 import { Route as AppContratsRouteImport } from './routes/_app/contrats'
+import { Route as AppEncaissementsRouteImport } from './routes/_app/encaissements'
 import { Route as AppEquipeRouteImport } from './routes/_app/equipe'
 import { Route as AppImpressionsRouteImport } from './routes/_app/impressions'
 import { Route as AppPanneauxRouteImport } from './routes/_app/panneaux'
@@ -68,6 +69,11 @@ const AppClientsRoute = AppClientsRouteImport.update({
 const AppContratsRoute = AppContratsRouteImport.update({
   id: '/contrats',
   path: '/contrats',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppEncaissementsRoute = AppEncaissementsRouteImport.update({
+  id: '/encaissements',
+  path: '/encaissements',
   getParentRoute: () => AppRoute,
 } as any)
 const AppEquipeRoute = AppEquipeRouteImport.update({
@@ -146,6 +152,7 @@ export interface FileRoutesByFullPath {
   '/carte': typeof AppCarteRoute
   '/clients': typeof AppClientsRoute
   '/contrats': typeof AppContratsRoute
+  '/encaissements': typeof AppEncaissementsRoute
   '/equipe': typeof AppEquipeRoute
   '/impressions': typeof AppImpressionsRoute
   '/panneaux': typeof AppPanneauxRoute
@@ -167,6 +174,7 @@ export interface FileRoutesByTo {
   '/carte': typeof AppCarteRoute
   '/clients': typeof AppClientsRoute
   '/contrats': typeof AppContratsRoute
+  '/encaissements': typeof AppEncaissementsRoute
   '/equipe': typeof AppEquipeRoute
   '/impressions': typeof AppImpressionsRoute
   '/panneaux': typeof AppPanneauxRoute
@@ -191,6 +199,7 @@ export interface FileRoutesById {
   '/_app/carte': typeof AppCarteRoute
   '/_app/clients': typeof AppClientsRoute
   '/_app/contrats': typeof AppContratsRoute
+  '/_app/encaissements': typeof AppEncaissementsRoute
   '/_app/equipe': typeof AppEquipeRoute
   '/_app/impressions': typeof AppImpressionsRoute
   '/_app/panneaux': typeof AppPanneauxRoute
@@ -216,6 +225,7 @@ export interface FileRouteTypes {
     | '/carte'
     | '/clients'
     | '/contrats'
+    | '/encaissements'
     | '/equipe'
     | '/impressions'
     | '/panneaux'
@@ -237,6 +247,7 @@ export interface FileRouteTypes {
     | '/carte'
     | '/clients'
     | '/contrats'
+    | '/encaissements'
     | '/equipe'
     | '/impressions'
     | '/panneaux'
@@ -260,6 +271,7 @@ export interface FileRouteTypes {
     | '/_app/carte'
     | '/_app/clients'
     | '/_app/contrats'
+    | '/_app/encaissements'
     | '/_app/equipe'
     | '/_app/impressions'
     | '/_app/panneaux'
@@ -337,6 +349,13 @@ declare module '@tanstack/react-router' {
       path: '/contrats'
       fullPath: '/contrats'
       preLoaderRoute: typeof AppContratsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/encaissements': {
+      id: '/_app/encaissements'
+      path: '/encaissements'
+      fullPath: '/encaissements'
+      preLoaderRoute: typeof AppEncaissementsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/equipe': {
@@ -439,6 +458,7 @@ interface AppRouteChildren {
   AppCarteRoute: typeof AppCarteRoute
   AppClientsRoute: typeof AppClientsRoute
   AppContratsRoute: typeof AppContratsRoute
+  AppEncaissementsRoute: typeof AppEncaissementsRoute
   AppEquipeRoute: typeof AppEquipeRoute
   AppImpressionsRoute: typeof AppImpressionsRoute
   AppPanneauxRoute: typeof AppPanneauxRoute
@@ -461,6 +481,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCarteRoute: AppCarteRoute,
   AppClientsRoute: AppClientsRoute,
   AppContratsRoute: AppContratsRoute,
+  AppEncaissementsRoute: AppEncaissementsRoute,
   AppEquipeRoute: AppEquipeRoute,
   AppImpressionsRoute: AppImpressionsRoute,
   AppPanneauxRoute: AppPanneauxRoute,

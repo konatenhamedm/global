@@ -71,6 +71,29 @@ final class ParcoursCommercialTest extends GestionWebTestCase
         self::assertSame(422, $this->api('POST', "/api/gestion/contrats/$id/paiements", ['montant' => 999999])['status']);
         self::assertSame('PAYE', $this->api('POST', "/api/gestion/contrats/$id/paiements", ['montant' => 61120])['json']['statutPaiement']);
 
+        // Historique : 2 encaissements avec mode et référence ; annuler le dernier ramène le contrat à « partiel »
+        $hist = $this->api('GET', "/api/gestion/contrats/$id/paiements")['json'];
+        self::assertCount(2, $hist);
+        $this->api('POST', "/api/gestion/contrats/$id/paiements", ['montant' => 1]); // refusé : déjà soldé
+        $this->em->clear();
+        $apres = $this->api('DELETE', "/api/gestion/contrats/$id/paiements/".$hist[1]['id'])['json'];
+        self::assertSame('PARTIEL', $apres['statutPaiement']);
+        self::assertSame(50000, $apres['montantPaye']);
+        $r = $this->api('POST', "/api/gestion/contrats/$id/paiements", ['montant' => 61120, 'mode' => 'CHEQUE', 'reference' => 'CHQ-0042', 'datePaiement' => '2026-04-20', 'note' => 'Solde']);
+        self::assertSame(201, $r['status'], $r['raw']);
+        self::assertSame('CHEQUE', $r['json']['paiements'][1]['mode']);
+        self::assertSame('CHQ-0042', $r['json']['paiements'][1]['reference']);
+        self::assertSame(422, $this->api('POST', "/api/gestion/contrats/$id/paiements", ['montant' => 10, 'mode' => 'TROC'])['status']);
+        self::assertSame(404, $this->api('DELETE', "/api/gestion/contrats/$id/paiements/999999")['status']);
+
+        // Suivi des encaissements
+        $e = $this->api('GET', '/api/gestion/encaissements')['json'];
+        self::assertSame(111120, $e['totaux']['facture']);
+        self::assertSame(111120, $e['totaux']['encaisse']);
+        self::assertSame(0, $e['totaux']['reste']);
+        self::assertSame(100.0, (float) $e['totaux']['tauxRecouvrement']);
+        self::assertContains('CHQ-0042', array_column($e['derniersPaiements'], 'reference'));
+
         // Ventes d'avril : 16 jours sur 30 → prorata du loyer mensuel, mai : 14/31 (ligne du 15/04 au 14/05)
         $v = $this->api('GET', '/api/gestion/ventes?annee=2026')['json'];
         self::assertSame((int) round(80000 * 16 / 30), $v['clients'][0]['mois'][3]);

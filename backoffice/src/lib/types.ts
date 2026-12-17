@@ -3,6 +3,7 @@ export interface Me { id: number; email: string; nom: string; role: Role; roleLi
 
 export type StatutContrat = 'BROUILLON' | 'EN_ATTENTE' | 'SIGNE' | 'ANNULE'
 export type StatutPaiement = 'EN_ATTENTE' | 'PARTIEL' | 'PAYE'
+export type ModePaiement = 'VIREMENT' | 'CHEQUE' | 'ESPECES' | 'MOBILE_MONEY' | 'AUTRE'
 export type StatutPose = 'A_PLANIFIER' | 'PLANIFIEE' | 'POSEE' | 'RETIREE'
 export type StatutProposition = 'EN_ATTENTE' | 'ACCEPTEE' | 'REFUSEE'
 export type TypePhoto = 'PRES' | 'MI_CHEMIN' | 'LOIN'
@@ -25,7 +26,20 @@ export interface Contrat {
   statut: StatutContrat; statutPaiement: StatutPaiement; dateDebut: string | null; dateFin: string | null; nbPanneaux: number; remisePct: number
   loyerMensuelHt: number; montantLocationBrutHt: number; montantRemise: number; montantTaxesEnSus: number; montantTotalHt: number; montantTotalTtc: number
   montantPaye: number; soldeDu: number; createdAt: string; envoyeLe: string | null; signeLe: string | null
-  termesPaiement?: string | null; conditionsVente?: string | null; lignes?: ContratLigne[]
+  termesPaiement?: string | null; conditionsVente?: string | null; lignes?: ContratLigne[]; paiements?: PaiementContrat[]
+}
+
+export interface PaiementContrat {
+  id: number; montant: number; datePaiement: string; mode: ModePaiement; modeLibelle: string; reference: string | null; note: string | null; enregistrePar: string | null; createdAt: string
+}
+
+/** Une « facture » = un contrat de location non annulé. */
+export interface Facture extends Contrat { enRetard: boolean; dernierPaiement: string | null }
+export interface Encaissements {
+  delaiRetardJours: number
+  totaux: { facture: number; encaisse: number; reste: number; nbImpayes: number; nbSoldees: number; nbEnRetard: number; montantEnRetard: number; tauxRecouvrement: number | null }
+  factures: Facture[]
+  derniersPaiements: (PaiementContrat & { contratId: number; contratNumero: string; clientNom: string })[]
 }
 
 export interface Rentabilite { vente: number; couts: number; marge: number; taux: number | null }

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+  <entity name="App\Gestion\Domain\Model\PaiementContrat" table="gestion_paiement_contrat">
+    <indexes><index name="idx_gestion_paiement_date" columns="date_paiement"/></indexes>
+    <id name="id" type="integer"><generator strategy="AUTO"/></id>
+    <field name="montant" type="integer"/>
+    <field name="datePaiement" type="date_immutable" column="date_paiement"/>
+    <field name="mode" type="string" length="20" enum-type="App\Gestion\Domain\Enum\ModePaiement"/>
+    <field name="reference" type="string" length="120" nullable="true"/>
+    <field name="note" type="text" nullable="true"/>
+    <field name="enregistrePar" type="string" column="enregistre_par" length="255" nullable="true"/>
+    <field name="createdAt" type="datetime_immutable" column="created_at"/>
+    <many-to-one field="contrat" target-entity="App\Gestion\Domain\Model\ContratLocation" inversed-by="paiements">
+      <join-column name="contrat_id" nullable="false" on-delete="CASCADE"/>
+    </many-to-one>
+  </entity>
+</doctrine-mapping>

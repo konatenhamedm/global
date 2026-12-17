@@ -10,6 +10,7 @@ use App\Gestion\Application\Port\GenerateurDocuments;
 use App\Gestion\Application\Query\ConsultationParc;
 use App\Gestion\Application\Societe\GererSociete;
 use App\Gestion\Domain\Enum\CanalRelance;
+use App\Gestion\Domain\Enum\ModePaiement;
 use App\Gestion\Domain\Enum\CibleRelance;
 use App\Gestion\Domain\Exception\DomainException;
 use App\Gestion\Domain\Repository\ContratRepository;
@@ -80,10 +81,27 @@ final class ContratController extends GestionController
         return $this->json(Presenter::contrat($this->contrats->annuler($id), true));
     }
 
+    #[Route('/{id<\d+>}/paiements', methods: ['GET'])]
+    public function paiements(int $id): JsonResponse
+    {
+        return $this->json(array_map(Presenter::paiement(...), $this->contrats->obtenir($id)->paiements()->toArray()));
+    }
+
+    /** Encaisse un paiement TTC : { montant, datePaiement?, mode?, reference?, note? }. */
     #[Route('/{id<\d+>}/paiements', methods: ['POST'])]
     public function paiement(int $id, Request $r): JsonResponse
     {
-        return $this->json(Presenter::contrat($this->contrats->enregistrerPaiement($id, $this->payload($r)->entier('montant', true)), true));
+        $p = $this->payload($r);
+        $mode = ModePaiement::tryFrom((string) ($p->texte('mode') ?? 'VIREMENT')) ?? throw new DomainException('Mode de paiement inconnu.', 'validation');
+        $c = $this->contrats->enregistrerPaiement($id, $p->entier('montant', true), $p->date('datePaiement'), $mode, $p->texte('reference'), $p->texte('note'), $this->utilisateur()->nom);
+
+        return $this->json(Presenter::contrat($c, true), 201);
+    }
+
+    #[Route('/{id<\d+>}/paiements/{paiementId<\d+>}', methods: ['DELETE'])]
+    public function annulerPaiement(int $id, int $paiementId): JsonResponse
+    {
+        return $this->json(Presenter::contrat($this->contrats->annulerPaiement($id, $paiementId), true));
     }
 
     #[Route('/{id<\d+>}/relances', methods: ['GET'])]

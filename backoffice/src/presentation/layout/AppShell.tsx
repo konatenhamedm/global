@@ -56,7 +56,7 @@ function Sidebar({ onNavigate, collapsed = false }: { onNavigate?: () => void; c
                   return (
                     <li key={i.to}>
                       <Link to={i.to} onClick={onNavigate} activeOptions={{ exact: i.to === '/' }} title={collapsed ? i.label : undefined}
-                        className={cn('group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-bold text-slate-300 transition-all duration-150 hover:bg-slate-800/60 hover:text-sky-300', collapsed && 'justify-center')}
+                        className={cn('group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-bold text-slate-300 transition-all duration-150 hover:bg-slate-800/60 hover:text-sky-300', i.accent && 'border border-cyan-400/30 bg-cyan-400/10 text-white shadow-[inset_3px_0_0_0_#22d3ee]', collapsed && 'justify-center')}
                         activeProps={{ className: 'bg-white/10 !text-white' }}>
                         <i.icon className="size-[18px] shrink-0 text-cyan-400 transition-transform group-hover:scale-110" />
                         {!collapsed && <span className="flex-1 truncate">{i.label}</span>}

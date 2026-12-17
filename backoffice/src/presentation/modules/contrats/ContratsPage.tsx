@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, FileSignature, Plus, Search } from 'lucide-react'
+import { Download, FileSignature, Plus, Search, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { api, type Page } from '@/lib/api'
 import { fmtDate, fmtFCFA, STATUT_CONTRAT, STATUT_PAIEMENT } from '@/lib/format'
@@ -14,6 +14,7 @@ import { ErrorState, FilterBar, PageHeader } from '../../components/ui/misc'
 import { useToast } from '../../components/ui/Toast'
 import { ContratDetail } from './ContratDetail'
 import { ContratForm } from './ContratForm'
+import { EncaisserModal } from '../encaissements/EncaisserModal'
 
 export function ContratsPage() {
   const toast = useToast()
@@ -21,7 +22,7 @@ export function ContratsPage() {
   const [q, setQ] = useState(''), [statut, setStatut] = useState(''), [paiement, setPaiement] = useState('')
   const [page, setPage] = useState(1), [pageSize, setPageSize] = useState(20)
   const [creating, setCreating] = useState(false)
-  const [openId, setOpenId] = useState<number | null>(null)
+  const [openId, setOpenId] = useState<number | null>(null), [encaisser, setEncaisser] = useState<Contrat | null>(null)
   useSearchTrigger('new', () => setCreating(true))
 
   const list = useQuery({
@@ -32,7 +33,7 @@ export function ContratsPage() {
   const exporter = useMutation({ mutationFn: () => api.download('/gestion/exports/contrats.xlsx', undefined, 'Contrats.xlsx'), onError: toast.error })
 
   const columns: Column<Contrat>[] = [
-    { key: 'num', header: 'Contrat', cell: c => <div><div className="font-mono text-xs font-bold text-brand">{c.numero}</div><div className="text-[11px] text-muted">{fmtDate(c.createdAt)}</div></div> },
+    { key: 'num', header: 'Contrat', cell: c => <div><div className="whitespace-nowrap font-mono text-xs font-bold text-brand">{c.numero}</div><div className="text-[11px] text-muted">{fmtDate(c.createdAt)}</div></div> },
     { key: 'cl', header: 'Client', cell: c => <div><div className="font-semibold">{c.clientNom}</div>{c.marque && <div className="text-[11px] text-muted">{c.marque}</div>}</div> },
     { key: 'per', header: 'Période', cell: c => <span className="whitespace-nowrap text-xs">{fmtDate(c.dateDebut)} → {fmtDate(c.dateFin)}</span> },
     { key: 'faces', header: 'Faces', cell: c => <Badge tone="brand">{c.nbPanneaux}</Badge> },
@@ -40,7 +41,11 @@ export function ContratsPage() {
     { key: 'solde', header: 'Solde dû (TTC)', align: 'right', cell: c => <span className="tabular-nums">{fmtFCFA(c.soldeDu)}</span> },
     { key: 'pay', header: 'Paiement', cell: c => <StatusBadge status={c.statutPaiement} map={STATUT_PAIEMENT} /> },
     { key: 'st', header: 'Statut', cell: c => <StatusBadge status={c.statut} map={STATUT_CONTRAT} /> },
-    { key: 'act', header: 'Actions', align: 'right', cell: c => <Button size="sm" variant="secondary" onClick={() => setOpenId(c.id)}>Ouvrir</Button> },
+    { key: 'act', header: 'Actions', align: 'right', cell: c => (
+      <div className="flex justify-end gap-1.5">
+        {c.soldeDu > 0 && c.statut !== 'ANNULE' && c.statut !== 'BROUILLON' && <Button size="sm" title="Encaisser un paiement" aria-label={`Encaisser un paiement sur ${c.numero}`} icon={<Wallet className="size-4" />} onClick={e => { e.stopPropagation(); setEncaisser(c) }} />}
+        <Button size="sm" variant="secondary" onClick={e => { e.stopPropagation(); setOpenId(c.id) }}>Ouvrir</Button>
+      </div>) },
   ]
 
   return (
@@ -66,6 +71,7 @@ export function ContratsPage() {
       </Card>
 
       {creating && <ContratForm onClose={() => setCreating(false)} onCreated={id => { setCreating(false); qc.invalidateQueries({ queryKey: ['contrats'] }); setOpenId(id) }} />}
+      {encaisser && <EncaisserModal contrat={encaisser} onClose={() => setEncaisser(null)} />}
       {openId != null && <ContratDetail id={openId} onClose={() => setOpenId(null)} />}
     </>
   )

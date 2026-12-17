@@ -7,6 +7,7 @@ const ROUTE_LABELS: Record<string, { section: string; title: string }> = {
   '/propositions': { section: 'Ventes', title: 'Propositions commerciales' },
   '/proformas': { section: 'Ventes', title: 'Proformas' },
   '/ventes': { section: 'Ventes', title: 'Ventes clients' },
+  '/encaissements': { section: 'Ventes', title: 'Encaissements' },
   '/impressions': { section: 'Opérations', title: 'Impressions & poses' },
   '/planning': { section: 'Opérations', title: 'Planning des poses' },
   '/rapports': { section: 'Opérations', title: 'Rapports de pose' },

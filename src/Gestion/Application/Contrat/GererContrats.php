@@ -7,6 +7,7 @@ use App\Gestion\Application\Port\PanneauCatalogue;
 use App\Gestion\Application\Port\Utilisateur;
 use App\Gestion\Domain\Enum\CanalRelance;
 use App\Gestion\Domain\Enum\CibleRelance;
+use App\Gestion\Domain\Enum\ModePaiement;
 use App\Gestion\Domain\Exception\DomainException;
 use App\Gestion\Domain\Exception\NotFoundException;
 use App\Gestion\Domain\Model\ContratLigne;
@@ -80,10 +81,19 @@ final class GererContrats
         return $c;
     }
 
-    public function enregistrerPaiement(int $id, int $montant): ContratLocation
+    public function enregistrerPaiement(int $id, int $montant, ?\DateTimeInterface $date = null, ModePaiement $mode = ModePaiement::VIREMENT, ?string $reference = null, ?string $note = null, ?string $par = null): ContratLocation
     {
         $c = $this->contrats->get($id);
-        $c->enregistrerPaiement($montant);
+        $c->enregistrerPaiement($montant, $date, $mode, $reference, $note, $par);
+        $this->contrats->save($c);
+
+        return $c;
+    }
+
+    public function annulerPaiement(int $id, int $paiementId): ContratLocation
+    {
+        $c = $this->contrats->get($id);
+        $c->annulerPaiement($paiementId);
         $this->contrats->save($c);
 
         return $c;

@@ -2,6 +2,7 @@
 
 namespace App\Gestion\Domain\Model;
 
+use App\Gestion\Domain\Enum\ModePaiement;
 use App\Gestion\Domain\Enum\StatutContrat;
 use App\Gestion\Domain\Enum\StatutPaiement;
 use App\Gestion\Domain\Exception\DomainException;
@@ -15,6 +16,8 @@ class ContratLocation
     private ?int $id = null;
     /** @var Collection<int, ContratLigne> */
     private Collection $lignes;
+    /** @var Collection<int, PaiementContrat> */
+    private Collection $paiements;
     private StatutContrat $statut = StatutContrat::BROUILLON;
     private StatutPaiement $statutPaiement = StatutPaiement::EN_ATTENTE;
     private int $montantPaye = 0;
@@ -37,6 +40,7 @@ class ContratLocation
             throw new DomainException('La remise doit être comprise entre 0 et 100 %.', 'remise_invalide');
         }
         $this->lignes = new ArrayCollection();
+        $this->paiements = new ArrayCollection();
         $this->createdAt = new \DateTimeImmutable();
     }
 
@@ -81,18 +85,49 @@ class ContratLocation
         $this->statut = StatutContrat::ANNULE;
     }
 
-    /** Enregistre un encaissement ; le statut de paiement se déduit du cumul. */
-    public function enregistrerPaiement(int $montant): void
+    /** Enregistre un encaissement (avec son historique) ; le statut de paiement se déduit du cumul. */
+    public function enregistrerPaiement(int $montant, ?\DateTimeInterface $date = null, ModePaiement $mode = ModePaiement::VIREMENT, ?string $reference = null, ?string $note = null, ?string $par = null): PaiementContrat
     {
         if ($montant <= 0) {
             throw new DomainException('Le montant du paiement doit être positif.', 'montant_invalide');
+        }
+        if ($this->statut === StatutContrat::ANNULE) {
+            throw new DomainException('Ce contrat est annulé : aucun paiement ne peut être enregistré.', 'contrat_annule');
         }
         $du = $this->montantTotalTtc();
         if ($this->montantPaye + $montant > $du) {
             throw new DomainException(sprintf('Le paiement dépasse le solde dû (%d F CFA).', $du - $this->montantPaye), 'paiement_excessif');
         }
-        $this->montantPaye += $montant;
-        $this->statutPaiement = $this->montantPaye >= $du ? StatutPaiement::PAYE : StatutPaiement::PARTIEL;
+        $date = \DateTimeImmutable::createFromInterface($date ?? new \DateTimeImmutable())->setTime(0, 0);
+        if ($date >= new \DateTimeImmutable('tomorrow')) {
+            throw new DomainException('La date du paiement ne peut pas être dans le futur.', 'date_future');
+        }
+        $p = new PaiementContrat($montant, $date, $mode, $reference, $note, $par);
+        $p->attacherA($this);
+        $this->paiements->add($p);
+        $this->recalculerPaiements();
+
+        return $p;
+    }
+
+    /** Annule un encaissement saisi par erreur ; le cumul et le statut sont recalculés. */
+    public function annulerPaiement(int $paiementId): void
+    {
+        foreach ($this->paiements as $p) {
+            if ($p->id() === $paiementId) {
+                $this->paiements->removeElement($p);
+                $this->recalculerPaiements();
+
+                return;
+            }
+        }
+        throw \App\Gestion\Domain\Exception\NotFoundException::of('Paiement', $paiementId);
+    }
+
+    private function recalculerPaiements(): void
+    {
+        $this->montantPaye = array_sum($this->paiements->map(fn (PaiementContrat $p) => $p->montant())->toArray());
+        $this->statutPaiement = $this->montantPaye <= 0 ? StatutPaiement::EN_ATTENTE : ($this->montantPaye >= $this->montantTotalTtc() ? StatutPaiement::PAYE : StatutPaiement::PARTIEL);
     }
 
     public function montantLocationBrutHt(): int
@@ -149,6 +184,8 @@ class ContratLocation
     public function remisePct(): float { return $this->remisePct; }
     /** @return Collection<int, ContratLigne> */
     public function lignes(): Collection { return $this->lignes; }
+    /** @return Collection<int, PaiementContrat> */
+    public function paiements(): Collection { return $this->paiements; }
     public function statut(): StatutContrat { return $this->statut; }
     public function statutPaiement(): StatutPaiement { return $this->statutPaiement; }
     public function montantPaye(): int { return $this->montantPaye; }
